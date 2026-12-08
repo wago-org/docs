@@ -2,30 +2,30 @@
 :root {
   color-scheme: dark;
 
-  --wago-bg: #1a1547;
-  --wago-bg-deep: #161043;
-  --wago-panel: #221c52;
-  --wago-panel-2: #25205a;
-  --wago-line: #2c2566;
-  --wago-line-2: #443a8c;
-  --wago-text: #f3effd;
-  --wago-text-dim: #b9add9;
-  --wago-text-soft: #b3a6e0;
-  --wago-muted: #7d72b0;
-  --wago-lilac: #c3a8ff;
-  --wago-green: #74e0ad;
+  --wago-bg: #0b0a10;
+  --wago-bg-deep: #08070c;
+  --wago-panel: #121119;
+  --wago-panel-2: #1a1824;
+  --wago-line: #211f2c;
+  --wago-line-2: #2e2b3d;
+  --wago-text: #eeecf6;
+  --wago-text-dim: #a8a4b8;
+  --wago-text-soft: #a19cb4;
+  --wago-muted: #78738b;
+  --wago-lilac: #b6a9ff;
+  --wago-green: #7fdcb0;
   --wago-pink: #ff9ec4;
-  --wago-violet: #5a3ff0;
-  --wago-ink: #1a1547;
-  --wago-nav-bg: rgba(26, 21, 71, 0.88);
-  --wago-panel-glass: rgba(34, 28, 82, 0.72);
+  --wago-violet: #6d5cff;
+  --wago-ink: #0b0a10;
+  --wago-nav-bg: rgba(11, 10, 16, 0.82);
+  --wago-panel-glass: rgba(18, 17, 25, 0.72);
   --wago-link-hover: #fff;
   --wago-accent-hover: #fff;
-  --wago-accent-hover-ink: #1a1547;
-  --wago-badge-green-border: #2e5a48;
-  --wago-badge-green-bg: #16322c;
-  --wago-badge-pink-border: #6b3453;
-  --wago-badge-pink-bg: #3a1f34;
+  --wago-accent-hover-ink: #0b0a10;
+  --wago-badge-green-border: #24503f;
+  --wago-badge-green-bg: #10241d;
+  --wago-badge-pink-border: #5a2c45;
+  --wago-badge-pink-bg: #2a1624;
   --wago-badge-pink-text: #ffb4d2;
   --wago-sans: "Outfit", system-ui, -apple-system, sans-serif;
   --wago-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -44,9 +44,9 @@
   --vp-c-text-2: var(--wago-text-dim);
   --vp-c-text-3: var(--wago-muted);
   --vp-c-brand-1: var(--wago-lilac);
-  --vp-c-brand-2: #d6c3ff;
-  --vp-c-brand-3: #aa88fa;
-  --vp-c-brand-soft: rgba(195, 168, 255, 0.16);
+  --vp-c-brand-2: #c9bfff;
+  --vp-c-brand-3: #9a8bff;
+  --vp-c-brand-soft: rgba(182, 169, 255, 0.14);
   --vp-c-tip-1: var(--wago-green);
   --vp-c-tip-2: #91ebc2;
   --vp-c-tip-3: #50bd8b;
@@ -70,25 +70,25 @@
 :root:not(.dark) {
   color-scheme: light;
 
-  --wago-bg: #f7f4ff;
-  --wago-bg-deep: #eee8fb;
+  --wago-bg: #fbfbfd;
+  --wago-bg-deep: #f3f2f8;
   --wago-panel: #ffffff;
-  --wago-panel-2: #ebe4fa;
-  --wago-line: #e2d8f3;
-  --wago-line-2: #c7b6e3;
-  --wago-text: #211a3d;
-  --wago-text-dim: #514767;
-  --wago-text-soft: #665b7d;
-  --wago-muted: #746787;
-  --wago-lilac: #6f45c6;
-  --wago-green: #147550;
+  --wago-panel-2: #f2f1f7;
+  --wago-line: #e7e5ef;
+  --wago-line-2: #d7d4e3;
+  --wago-text: #15131d;
+  --wago-text-dim: #4e4a5e;
+  --wago-text-soft: #5d5970;
+  --wago-muted: #6c6880;
+  --wago-lilac: #5a46e0;
+  --wago-green: #137a52;
   --wago-pink: #b52b64;
-  --wago-violet: #5932c4;
+  --wago-violet: #4a36d0;
   --wago-ink: #ffffff;
-  --wago-nav-bg: rgba(247, 244, 255, 0.9);
+  --wago-nav-bg: rgba(251, 251, 253, 0.85);
   --wago-panel-glass: rgba(255, 255, 255, 0.82);
-  --wago-link-hover: #4e2f91;
-  --wago-accent-hover: #56329f;
+  --wago-link-hover: #15131d;
+  --wago-accent-hover: #15131d;
   --wago-accent-hover-ink: #ffffff;
   --wago-badge-green-border: #8bcbb0;
   --wago-badge-green-bg: #e6f5ee;
@@ -96,9 +96,9 @@
   --wago-badge-pink-bg: #fbeaf2;
   --wago-badge-pink-text: #8f234f;
 
-  --vp-c-brand-2: #5932c4;
-  --vp-c-brand-3: #835ed2;
-  --vp-c-brand-soft: rgba(111, 69, 198, 0.12);
+  --vp-c-brand-2: #4a36d0;
+  --vp-c-brand-3: #7a66ff;
+  --vp-c-brand-soft: rgba(90, 70, 224, 0.1);
   --vp-c-tip-2: #116744;
   --vp-c-tip-3: #2a8d65;
   --vp-c-tip-soft: rgba(20, 117, 80, 0.1);
@@ -145,37 +145,16 @@ body {
   background: transparent !important;
 }
 
-.wago-sparkles {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.wago-sparkles span {
-  position: absolute;
-  color: var(--wago-lilac);
-  text-shadow: 0 0 12px rgba(195, 168, 255, 0.55);
-  animation: wago-twinkle 3.6s ease-in-out infinite;
-}
-
-@keyframes wago-twinkle {
-  0%, 100% {
-    opacity: 0.18;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 0.72;
-    transform: scale(1.12);
-  }
-}
-
 .VPNav,
 .VPNavBar,
 .VPNavBar.has-sidebar .content {
   background: var(--wago-nav-bg) !important;
   border-color: var(--wago-line) !important;
+}
+
+/* Blur only the bar itself: a backdrop-filter on .VPNav would become the
+   containing block for the fixed mobile menu and collapse it to 0px tall. */
+.VPNavBar {
   backdrop-filter: blur(16px);
 }
 
@@ -184,35 +163,16 @@ body {
 }
 
 .VPNavBarTitle .title {
-  gap: 11px;
+  gap: 12px;
   border: 0;
   color: var(--wago-text);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.45px;
 }
 
 .VPNavBarTitle .logo {
   width: 34px;
   height: 34px;
   margin-right: 0;
-  border-radius: 9px;
-}
-
-.wago-product-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  margin-left: 2px;
-  padding: 0 8px;
-  border: 1px solid var(--wago-line-2);
-  border-radius: 100px;
-  color: var(--wago-lilac);
-  font-family: var(--wago-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1;
+  border-radius: 0;
 }
 
 .VPNavBarMenu .VPNavBarMenuLink,
@@ -1250,5 +1210,124 @@ body {
     margin-right: 0;
     margin-left: 0;
     padding: 10px 12px;
+  }
+}
+
+/* ---- One-site redesign: match wago.sh (near-black neutrals, the purple dot
+   tile, a dot-matrix wordmark, light-weight type, pill buttons). ---- */
+:root {
+  --wago-mark-a: #c9bfff;
+  --wago-mark-b: #7a66ff;
+  --wago-glow: rgba(101, 79, 240, 0.2);
+}
+:root:not(.dark) {
+  --wago-mark-a: #7a66ff;
+  --wago-mark-b: #4a37d6;
+  --wago-glow: rgba(101, 79, 240, 0.12);
+}
+
+/* One soft violet glow at the top of the page, like wago.sh. */
+body {
+  background:
+    radial-gradient(1100px 520px at 50% -140px, var(--wago-glow), transparent 70%),
+    var(--wago-bg);
+  background-repeat: no-repeat;
+}
+
+.VPNavBarTitle .title {
+  font-size: 0;
+}
+.wago-wordmark {
+  display: inline-flex;
+  color: var(--wago-text);
+}
+.wago-wordmark .wago-word {
+  display: block;
+  height: 22px;
+  width: auto;
+  margin-top: 8px; /* the g's descender hangs below the line */
+}
+
+.VPNavBarMenu .VPNavBarMenuLink,
+.VPNavBarMenuGroup .text {
+  font-weight: 400;
+}
+.VPNavBarMenu .VPNavBarMenuLink:hover,
+.VPNavBarMenu .VPNavBarMenuLink.active,
+.VPNavBarMenuGroup:hover .text {
+  background: transparent;
+  color: var(--wago-text);
+}
+.VPNavBarMenu .VPNavBarMenuLink[href*='github.com/wago-org/wago'] {
+  border: 1px solid var(--wago-line-2);
+  border-radius: 999px;
+  padding: 0 18px;
+  background: transparent;
+  color: var(--wago-text);
+  font-weight: 500;
+}
+.VPNavBarMenu .VPNavBarMenuLink[href*='github.com/wago-org/wago']:hover {
+  border-color: var(--wago-text);
+  background: var(--wago-text);
+  color: var(--wago-bg);
+}
+
+.VPNavBarSearch .DocSearch-Button {
+  border-radius: 999px;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Cross-site switcher: the same Home / Docs / Plugins pill group sits next
+   to the logo on wago.sh, docs.wago.sh, and plugins.wago.sh. Keep the three
+   copies in sync. ---- */
+.wago-sites {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--wago-line-2);
+  border-radius: 999px;
+  font-family: var(--wago-sans);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1;
+}
+.wago-sites__link {
+  padding: 7px 13px;
+  border-radius: 999px;
+  color: var(--wago-text-dim);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.wago-sites__link:hover {
+  color: var(--wago-text);
+}
+.wago-sites__link[aria-current='page'] {
+  color: var(--wago-text);
+  background: var(--wago-panel-2);
+}
+.wago-sites--bar {
+  margin-right: auto;
+  margin-left: 18px;
+}
+.wago-sites--screen {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 16px;
+  width: fit-content;
+}
+@media (max-width: 767px) {
+  .wago-sites--bar {
+    display: none;
+  }
+  .wago-wordmark {
+    display: none;
   }
 }

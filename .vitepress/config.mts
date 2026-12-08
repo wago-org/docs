@@ -166,11 +166,11 @@ export default defineConfig({
     }
   },
   head: [
-    ['meta', { name: 'theme-color', content: '#1a1547' }],
+    ['meta', { name: 'theme-color', content: '#0b0a10' }],
     [
       'script',
       {},
-      `(function(){try{var query=window.matchMedia('(prefers-color-scheme: dark)');var system=query.matches?'dark':'light';var key='wagoDocsSystemTheme';var previous=localStorage.getItem(key);if(previous&&previous!==system)localStorage.removeItem('vitepress-theme-appearance');localStorage.setItem(key,system);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',system==='dark'?'#1a1547':'#f7f4ff')}catch(_){}})()`
+      `(function(){try{var query=window.matchMedia('(prefers-color-scheme: dark)');var system=query.matches?'dark':'light';var key='wagoDocsSystemTheme';var previous=localStorage.getItem(key);if(previous&&previous!==system)localStorage.removeItem('vitepress-theme-appearance');localStorage.setItem(key,system);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',system==='dark'?'#0b0a10':'#fbfbfd')}catch(_){}})()`
     ],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
@@ -181,8 +181,8 @@ export default defineConfig({
         href: 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap'
       }
     ],
-    ['link', { rel: 'icon', type: 'image/png', href: '/wago-logo.png' }],
-    ['link', { rel: 'apple-touch-icon', href: '/wago-logo.png' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/brand/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/brand/apple-touch-icon-180.png' }],
     ['link', { rel: 'alternate', type: 'text/plain', href: '/llms.txt', title: 'Wago documentation for language models' }],
     ['link', { rel: 'alternate', type: 'application/json', href: '/data/docs.json', title: 'Structured Wago documentation index' }]
   ],
@@ -264,10 +264,12 @@ export default defineConfig({
 
   themeConfig: {
     logo: {
-      src: '/wago-logo.png',
-      alt: 'Wago'
+      src: '/brand/mark.svg',
+      alt: 'wago'
     },
-    siteTitle: 'wago',
+    // The dot-matrix wordmark is drawn inline by WagoLayout.vue so it follows
+    // the text color in both themes.
+    siteTitle: false,
     search: {
       provider: 'local',
       options: {
