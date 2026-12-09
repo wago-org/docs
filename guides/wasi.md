@@ -21,6 +21,14 @@ mkdir guest data
 printf 'hello from host\n' > data/message.txt
 ```
 
+::: info Canary Go API
+The unified `wasi.With*` options, `wasi.NewCommand`, `wasi.NewComponent`, and `wasi.NewHTTPHandler` APIs shown in this guide require the simplified WASI API (after `v0.3.2`). Until the next tag is published, fetch it by commit:
+
+```sh
+go get github.com/wago-org/wasi@ea16f6b
+```
+:::
+
 Save `guest/main.go`:
 
 ```go
@@ -35,9 +43,12 @@ import (
 func main() {
 	fmt.Println("args:", strings.Join(os.Args[1:], ", "))
 	fmt.Println("greeting:", os.Getenv("GREETING"))
-	if msg, err := os.ReadFile("/data/message.txt"); err == nil {
-		fmt.Print("file: ", string(msg))
+	msg, err := os.ReadFile("/data/message.txt")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "read error:", err)
+		os.Exit(1)
 	}
+	fmt.Print("file: ", string(msg))
 }
 ```
 
@@ -73,21 +84,32 @@ import (
 	"log"
 	"os"
 
+	component "github.com/wago-org/component-model"
+	"github.com/wago-org/wago"
 	"github.com/wago-org/wasi"
 )
 
 func main() {
+	ctx := context.Background()
 	wasm, err := os.ReadFile("command.wasm")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	err = wasi.Run(context.Background(), wasm,
+	wagoRT := wago.NewRuntime()
+	defer wagoRT.Close()
+
+	rt, err := component.NewRuntime(ctx, wagoRT)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	err = wasi.Run(ctx, rt, wasm,
 		wasi.WithArgs("command.wasm", "alpha", "beta"),
 		wasi.WithEnv("GREETING", "hello from Wago"),
 		wasi.WithStdout(os.Stdout),
 		wasi.WithStderr(os.Stderr),
-		wasi.WithReadOnlyDir("./data", "/data"),
+		wasi.WithReadWriteDir("./data", "/data"),
 	)
 	if err != nil {
 		if code, ok := wasi.ExitCode(err); ok {
@@ -113,7 +135,9 @@ greeting: hello from Wago
 file: hello from host
 ```
 
-`wasi.Run` detects Preview 1, Preview 2, or Preview 3 from the binary automatically. Everything starts locked down: stdin is EOF, stdout and stderr are discarded, the environment is empty, no directories are visible, and networking is denied. Pass only the options the guest needs:
+`wasi.Run` requires a caller-owned `*component.Runtime` (built on your own configured `*wago.Runtime`) and detects Preview 1, Preview 2, or Preview 3 from the binary automatically. You retain full control over `wago.RuntimeOption`s, `component.RuntimeOption`s, and runtime lifetime. For core-only Preview 1 modules without a Component Model runtime, pass your `*wago.Runtime` directly to `p1.Run(ctx, wagoRT, wasm, cfg)` or `p1.RunCompiled(ctx, wagoRT, mod, cfg)`.
+
+Everything starts locked down: stdin is EOF, stdout and stderr are discarded, the environment is empty, no directories are visible, and networking is denied. Pass only the options the guest needs:
 
 - Use `wasi.WithInheritStdio()` if you want to attach `os.Stdin`, `os.Stdout`, and `os.Stderr` in one call.
 - Use `wasi.WithEnv(key, value)` or `wasi.WithEnvMap(m)` to pass explicit environment variables. The host environment is never inherited implicitly.
@@ -121,11 +145,11 @@ file: hello from host
 
 ## Reuse compiled code across runs
 
-`wasi.Run` compiles the binary and tears down its runtime on every call. When you run the same command repeatedly, prepare it once with `wasi.NewCommand`. Each `Run` gets a fresh, isolated instance while reusing the compiled machine code:
+`wasi.Run` compiles the binary on each call. When you run the same command repeatedly, prepare it once on your runtime with `wasi.NewCommand`. Each `Run` gets a fresh, isolated instance while reusing the compiled machine code:
 
 ```go
-cmd, err := wasi.NewCommand(ctx, wasm,
-	wasi.WithReadOnlyDir("./data", "/data"),
+cmd, err := wasi.NewCommand(ctx, rt, wasm,
+	wasi.WithReadWriteDir("./data", "/data"),
 )
 if err != nil {
 	return err
@@ -146,7 +170,28 @@ for _, name := range []string{"first", "second"} {
 }
 ```
 
-Options passed to `NewCommand` become defaults for every run. Options passed to `cmd.Run` extend or override them for that single run.
+Options passed to `NewCommand` become defaults for every run. Options passed to `cmd.Run` extend or override them for that single run. Closing `cmd` releases compiled code without closing `rt`.
+
+## Core-only Preview 1 without Component Model
+
+If your application only runs Preview 1 core modules and does not need `component-model`, pass your `*wago.Runtime` directly to `github.com/wago-org/wasi/p1`:
+
+```go
+rt := wago.NewRuntime(
+	wago.WithPolicy(policy),
+	wago.WithFunctionWorkers(4),
+)
+defer rt.Close()
+
+err := p1.Run(ctx, rt, wasm, p1.Config{
+	Args:   []string{"command.wasm", "alpha", "beta"},
+	Env:    []string{"GREETING=hello from Wago"},
+	Stdout: os.Stdout,
+	Stderr: os.Stderr,
+})
+```
+
+For repeated runs or custom instantiation, use `p1.RunCompiled(ctx, rt, mod, cfg)` or `imports, cleanup, err := p1.NewImports(cfg)` with `rt.Instantiate(ctx, mod, wago.WithImports(imports))`.
 
 ## Grant a directory
 
@@ -158,12 +203,16 @@ There are no filesystem mounts by default. In Go, choose the mount helper that m
 
 Relative host paths passed to `WithReadOnlyDir` and `WithReadWriteDir` are resolved to absolute paths automatically. The guest cannot escape the mounted directory through `..` traversal or symlinks—Wago confines lookups with Linux `openat2`/`RESOLVE_BENEATH`, macOS pinned-parent `O_NOFOLLOW` descriptor walks, and Windows root-relative NT handles.
 
+::: info Go `GOOS=wasip1` and read-only preopens
+Go's `GOOS=wasip1` standard library requests inheriting write rights during `path_open` even when opening a file for reading. On a WASI Preview 1 read-only preopen, Wago's strict capability check returns `Capabilities insufficient` (`ENOTCAPABLE`). Use `wasi.WithReadWriteDir` for Go `wasip1` guests, or target WASI Preview 2 (`WithReadOnlyDir` works directly for Preview 2 components and Preview 1 guests that request read-only rights). See [CLI, filesystem, clocks, and random](./wasi/filesystem-and-cli) for a tested read-only preopen walkthrough.
+:::
+
 ## Serve a WASI HTTP component
 
 If your component exports a WASI Preview 2 or Preview 3 HTTP handler, wrap it as a standard Go `http.Handler` with `wasi.NewHTTPHandler`:
 
 ```go
-handler, err := wasi.NewHTTPHandler(ctx, wasm)
+handler, err := wasi.NewHTTPHandler(ctx, rt, wasm)
 if err != nil {
 	return err
 }
@@ -190,7 +239,7 @@ if err != nil {
 }
 defer transport.CloseIdleConnections()
 
-handler, err := wasi.NewHTTPHandler(ctx, wasm,
+handler, err := wasi.NewHTTPHandler(ctx, rt, wasm,
 	wasi.WithHTTPClient(transport),
 )
 ```
@@ -207,7 +256,7 @@ imports.HostFunc("app", "report-resolution", func(resolution uint64) {
 	fmt.Printf("monotonic clock resolution: %d ns\n", resolution)
 })
 
-comp, err := wasi.NewComponent(ctx, wasm,
+comp, err := wasi.NewComponent(ctx, rt, wasm,
 	wasi.WithImports(imports),
 )
 if err != nil {
@@ -218,7 +267,7 @@ defer comp.Close()
 resolution, err := component.Call[uint64](ctx, comp, "report-clock")
 ```
 
-For a single host function, `wasi.WithHostFunc(iface, name, fn)` is a shorthand. If you already have a shared `*component.Runtime`, pass `wasi.WithRuntime(rt)` to `wasi.Run` or `wasi.NewHTTPHandler` so both share the same runtime.
+For a single host function, `wasi.WithHostFunc(iface, name, fn)` is a shorthand.
 
 Use `comp.WithInstance(ctx, func(in *component.Instance) error { ... }, opts...)` when you need multiple calls on the same guest state or per-call options.
 
@@ -267,4 +316,21 @@ wago run command.wasm alpha beta
 `wago plugin config` replaces the entire JSON object. Include every setting you want to keep, and run a small guest afterward to verify startup validation. Commit `wago.json` and `wago-lock.json` so your reviewed provider configuration stays reproducible. Running `wago plugin config <id>` without a value resets it to `{}`.
 :::
 
-Preview 1 commands can also be compiled into a [standalone executable](./cli/standalone). To work directly with WebAssembly components and custom WIT interfaces from Go, continue with [Component Model](./components).
+Preview 1 commands can also be compiled into a [standalone executable](./cli/standalone).
+
+## Where to go next
+
+<CardGroup>
+  <Card title="Run a WebAssembly component" href="./components" icon="→">
+    Compile and call typed Component Model exports and bind ordinary Go host functions.
+  </Card>
+  <Card title="WASI previews and proposals" href="./wasi/proposals" icon="◇">
+    Compare Preview 1, Preview 2, and Preview 3 and see how to enable each WASI proposal.
+  </Card>
+  <Card title="Filesystem, clocks, and random" href="./wasi/filesystem-and-cli" icon="✦">
+    Configure confined preopens, deterministic clocks and random sources, and per-instance quotas.
+  </Card>
+  <Card title="HTTP and sockets" href="./wasi/http-and-sockets" icon="⇄">
+    Serve WASI HTTP components, allowlist outbound HTTP, and configure socket and DNS policies.
+  </Card>
+</CardGroup>

@@ -44,7 +44,17 @@ This creates a `wago.json` manifest. Keeping the plugin local makes the project'
 wago add wago-org/wasi/p1
 ```
 
-The `/p1` suffix selects **Preview 1** directly. Adding the root `wago-org/wasi` instead opens a provider picker; a non-interactive root install selects the whole bundle, including Preview 2 and its Component Model dependency.
+The `/p1` suffix selects **Preview 1** directly. Adding the root `wago-org/wasi` instead opens a provider picker; a non-interactive root install selects the whole bundle, including Preview 2, Preview 3, and their Component Model dependency. For non-interactive scripts or CI, pass `--allow-all` to accept the requested Authorities and Contract bindings without prompting.
+
+::: info Manager compatibility on beta.15
+The `wago` manager builds plugin runtimes against its bundled Wago source. On the `v0.1.0-beta.15` manager, `wago-org/wasi@v0.3.2` fails to compile because it imports `github.com/wago-org/wago/plugin/command` (added after `beta.15`). Pin `0.3.1` on `beta.15`:
+
+```sh
+wago add 'wago-org/wasi/p1@0.3.1'
+```
+
+Newer manager releases support `wago-org/wasi@v0.3.2` and `github.com/wago-org/component-model@v0.1.7` without pinning.
+:::
 
 Review the source, dependencies, and requested Authorities before accepting them. Plugins are native Go dependencies; grants control access to privileged Wago integration APIs, but they do not sandbox arbitrary plugin code.
 

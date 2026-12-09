@@ -63,9 +63,7 @@ function sidebarFor(base: string) {
       items: available([
         { text: 'Overview', path: '/' },
         { text: 'Getting started', path: '/getting-started' },
-        { text: 'Using plugins', path: '/using-plugins' },
-        { text: 'WASI commands', path: '/guides/wasi' },
-        { text: 'Component Model', path: '/guides/components' }
+        { text: 'Using plugins', path: '/using-plugins' }
       ])
     },
     {
@@ -113,6 +111,18 @@ function sidebarFor(base: string) {
           { text: 'Publish a plugin', path: '/guides/plugins/publish' }
         ])
       ].filter((item) => item !== null)
+    },
+    {
+      text: 'WASI & COMPONENTS',
+      items: available([
+        { text: 'Basic WASI commands', path: '/guides/wasi' },
+        { text: 'Component Model', path: '/guides/components' },
+        { text: 'WASI previews and proposals', path: '/guides/wasi/proposals' },
+        { text: 'Filesystem, clocks, and random', path: '/guides/wasi/filesystem-and-cli' },
+        { text: 'HTTP and sockets', path: '/guides/wasi/http-and-sockets' },
+        { text: 'Preview 3 and async', path: '/guides/wasi/preview3-async' },
+        { text: 'Core WebAssembly proposals', path: '/guides/proposals' }
+      ])
     },
     {
       text: 'Reference',

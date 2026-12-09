@@ -290,7 +290,7 @@ for (const marker of ['# Using plugins', 'Go 1.22 or newer', 'wago add wago-org/
 
 const cliPages = [
   ['cli', ['# Use the CLI', './cli/running-modules', './cli/standalone', './cli/profiling', './cli/configuration', 'wago run --help']],
-  ['cli/running-modules', ['# Run and inspect modules', 'wago run --invoke fib fib.wasm 30', 'wago module capabilities fib.wasm', 'wago run --allow-native-artifact --invoke fib fib.wago 20', '## Rerun after a rebuild']],
+  ['cli/running-modules', ['# Run and inspect modules', 'wago run --invoke fib fib.wasm 30', 'wago module capabilities fib.wasm', '## Package for distribution', '## Rerun after a rebuild']],
   ['cli/standalone', ['# Build a standalone executable', 'wago compile --bare --invoke fib fib.wasm -o fib', 'Both commands must be on `PATH`', '## Build on the destination platform']],
   ['cli/profiling', ['# Profile and debug a workload', './scripts/build-profiler.sh', 'profile top', 'profile annotate']],
   ['cli/configuration', ['# Configure and manage Wago', 'wago config diff --local', 'wago config set optimizations.inline off --local', 'wago config completions zsh --install', 'wago version install --version <tag-or-commit>', 'wago update --all --dry-run --json']]
@@ -325,7 +325,12 @@ for (const [page, markers] of embedPages) {
 
 for (const [page, markers] of [
   ['wasi', ['# Run a WASI command', 'wago-org/wasi/p1', 'wago-lock.json']],
-  ['components', ['# Run a WebAssembly component', 'component.Contract', 'WithInstance', 'component-model']]
+  ['components', ['# Run a WebAssembly component', 'component.Contract', 'WithInstance', 'component-model']],
+  ['wasi/proposals', ['# WASI previews and proposals', 'wago add wago-org/wasi/p1', 'wago add wago-org/wasi/p3']],
+  ['wasi/filesystem-and-cli', ['# CLI, filesystem, clocks, and random', 'WithReadOnlyDir', 'WithWallClock', 'WithLimits']],
+  ['wasi/http-and-sockets', ['# HTTP and sockets', 'NewHTTPHandler', 'NewHTTPTransport', 'WithAllowTCP']],
+  ['wasi/preview3-async', ['# Preview 3 and async components', 'p3-stdio.wasm', 'report-clock.wasm', 'AsyncHostFunc']],
+  ['proposals', ['# Core WebAssembly proposals', 'wago config list', 'wago config set features.simd off --local', 'wago.SupportedFeatures()']]
 ]) {
   const markdown = await readFile(new URL(`raw/${canaryBase}/guides/${page}.md`, output), 'utf8')
   for (const marker of markers) {
