@@ -263,6 +263,8 @@ export default defineConfig({
   },
 
   themeConfig: {
+    // The logo goes to wago.sh on all three sites, like the main site's.
+    logoLink: { link: 'https://wago.sh/', target: '_self' },
     logo: {
       src: '/brand/mark.svg',
       alt: 'wago'

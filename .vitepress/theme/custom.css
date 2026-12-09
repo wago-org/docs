@@ -1283,51 +1283,224 @@ body {
   letter-spacing: -0.02em;
 }
 
-/* ---- Cross-site switcher: the same Home / Docs / Plugins pill group sits next
-   to the logo on wago.sh, docs.wago.sh, and plugins.wago.sh. Keep the three
-   copies in sync. ---- */
+/* ---- Cross-site menu: the current site's name with a caret sits beside the
+   wordmark on wago.sh, docs.wago.sh, and plugins.wago.sh, and opens a menu of
+   all three. Keep the three copies in sync. ---- */
 .wago-sites {
+  position: relative;
+  flex-shrink: 0;
+}
+.wago-sites__current {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--wago-line-2);
+  gap: 9px;
+  height: 36px;
+  padding: 0 10px;
   border-radius: 999px;
+  color: var(--wago-text);
   font-family: var(--wago-sans);
-  font-size: 13.5px;
-  font-weight: 400;
+  font-size: 17px;
+  font-weight: 600;
   line-height: 1;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease;
+}
+.wago-sites__current::-webkit-details-marker {
+  display: none;
+}
+.wago-sites__current:hover,
+.wago-sites[open] .wago-sites__current {
+  background: var(--wago-panel-2);
+}
+.wago-sites__current:focus-visible {
+  outline: 2px solid var(--wago-lilac);
+  outline-offset: 2px;
+}
+.wago-sites__caret {
+  width: 10px;
+  height: 6px;
+  fill: currentColor;
+  transition: transform 0.15s ease;
+}
+.wago-sites[open] .wago-sites__caret {
+  transform: rotate(180deg);
+}
+.wago-sites__menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--wago-panel);
+  border: 1px solid var(--wago-line-2);
+  border-radius: 14px;
+  box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.6);
 }
 .wago-sites__link {
-  padding: 7px 13px;
-  border-radius: 999px;
+  padding: 9px 12px;
+  border-radius: 9px;
   color: var(--wago-text-dim);
+  font-family: var(--wago-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
   transition: color 0.15s ease, background 0.15s ease;
 }
 .wago-sites__link:hover {
   color: var(--wago-text);
-}
-.wago-sites__link[aria-current='page'] {
-  color: var(--wago-text);
   background: var(--wago-panel-2);
 }
-.wago-sites--bar {
-  margin-right: auto;
-  margin-left: 18px;
+.wago-sites__link[aria-current="page"] {
+  color: var(--wago-text);
 }
-.wago-sites--screen {
-  display: flex;
-  justify-content: center;
-  margin: 0 auto 16px;
-  width: fit-content;
+.wago-sites__link[aria-current="page"]::after {
+  content: " ✓";
+  color: var(--wago-lilac);
+}
+
+/* ---- Shared navbar: wago.sh, docs.wago.sh, and plugins.wago.sh use the same
+   bar. 64px tall, full width, 24px gutters, sticky. Brand + site switcher on
+   the left, site actions on the right, and the theme toggle always last in
+   the far-right corner. Keep the three copies in sync. ---- */
+.VPNavBar {
+  -webkit-backdrop-filter: saturate(140%) blur(12px);
+  backdrop-filter: saturate(140%) blur(12px);
+  border-bottom: 1px solid var(--wago-line) !important;
+}
+.VPNavBar .wrapper,
+.VPNavBar.has-sidebar .wrapper {
+  padding: 0 24px !important;
+}
+.VPNavBar .container,
+.VPNavBar.has-sidebar .container {
+  max-width: none !important;
+}
+/* Drop VitePress's sidebar-width title column so the switcher sits right
+   beside the wordmark, as it does on the other two sites. */
+.VPNavBar.has-sidebar .title {
+  position: static !important;
+  width: auto !important;
+  padding: 0 !important;
+}
+.VPNavBar.has-sidebar .content {
+  padding: 0 !important;
+}
+.VPNavBar .content-body {
+  gap: 8px;
+  background: transparent !important;
+}
+.VPNavBar .divider {
+  display: none;
+}
+.VPNavBarTitle .title {
+  height: 64px;
+}
+.wago-sites--bar {
+  margin-left: 10px;
+}
+.VPNavBarSearch {
+  flex: 0 1 520px !important;
+  justify-content: flex-start !important;
+  padding-left: 0 !important;
+  margin-left: 12px;
+}
+.VPNavBarSearch .DocSearch-Button {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+}
+.VPNavBarMenu {
+  margin-left: auto;
+}
+.VPNavBarMenu .VPNavBarMenuLink[href*='github.com/wago-org/wago'] {
+  height: 36px;
+  margin-left: 0;
+  padding: 0 16px;
+  font-size: 14px;
+}
+/* The shared toggle replaces VitePress's switch (and the "..." menu that only
+   held it). */
+.VPNavBarAppearance,
+.VPNavBarExtra,
+.VPNavScreenAppearance {
+  display: none !important;
+}
+.theme-toggle {
+  appearance: none;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--wago-line-2);
+  border-radius: 999px;
+  color: var(--wago-text-dim);
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.theme-toggle:hover {
+  color: var(--wago-text);
+  border-color: var(--wago-text-dim);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--wago-lilac);
+  outline-offset: 2px;
+}
+.theme-toggle__icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-toggle__icon--moon {
+  fill: currentColor;
+  stroke: none;
+}
+.theme-toggle__icon--sun,
+html:not(.dark) .theme-toggle__icon--moon {
+  display: none;
+}
+html:not(.dark) .theme-toggle__icon--sun {
+  display: block;
 }
 @media (max-width: 767px) {
-  .wago-sites--bar {
-    display: none;
+  .VPNavBar .wrapper,
+  .VPNavBar.has-sidebar .wrapper {
+    padding: 0 14px !important;
   }
   .wago-wordmark {
     display: none;
+  }
+  .wago-sites--bar {
+    margin-left: 6px;
+  }
+  .VPNavBarSearch {
+    flex: 0 0 auto !important;
+    margin-left: auto;
+  }
+  .VPNavBarSearch .DocSearch-Button {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+  .VPNavBarHamburger {
+    order: 1;
+    width: 36px;
+  }
+  .theme-toggle {
+    order: 2;
   }
 }

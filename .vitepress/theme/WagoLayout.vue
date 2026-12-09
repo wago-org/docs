@@ -5,6 +5,7 @@ import DefaultTheme from 'vitepress/theme'
 import VersionSwitcher from './VersionSwitcher.vue'
 import VersionBanner from './components/VersionBanner.vue'
 import SiteSwitcher from './SiteSwitcher.vue'
+import ThemeToggle from './ThemeToggle.vue'
 import wordmark from './wordmark.svg?raw'
 
 const { Layout } = DefaultTheme
@@ -46,8 +47,8 @@ watch(isDark, updateThemeColor)
     <template #nav-bar-content-before>
       <SiteSwitcher class="wago-sites--bar" />
     </template>
-    <template #nav-screen-content-before>
-      <SiteSwitcher class="wago-sites--screen" />
+    <template #nav-bar-content-after>
+      <ThemeToggle />
     </template>
     <template #sidebar-nav-before>
       <VersionSwitcher />
