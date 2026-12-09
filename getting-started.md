@@ -92,7 +92,7 @@ You can inspect its exports before running it:
 wago module exports fib.wasm
 ```
 
-The module exports a `fib (i32) -> i32` function. Without `--invoke`, Wago selects `_start`, then `main`, then the module's only exported function—in this case, `fib`. If several exported functions remain, name one with `--invoke` or `-e`.
+The module exports a `fib (i32) -> i64` function. Without `--invoke`, Wago selects `_start`, then `main`, then the module's only exported function—in this case, `fib`. If several exported functions remain, name one with `--invoke` or `-e`.
 
 ## Run it
 

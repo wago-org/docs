@@ -20,6 +20,14 @@ go get github.com/wago-org/component-model
 curl -fsSL https://raw.githubusercontent.com/wago-org/component-model/main/testdata/adder.wasm -o adder.wasm
 ```
 
+::: info Canary Go API
+The simplified `rt.Compile`, `component.Call[T]`, and `component.NewImports()` APIs shown in this guide require the updated Component Model API (after `v0.1.7`). Until the next tag is published, fetch it by commit:
+
+```sh
+go get github.com/wago-org/component-model@0203b76
+```
+:::
+
 The fixture is already compiled. You do not need Rust or `wasm-tools` to run it.
 
 ## Compile and call an export
@@ -36,6 +44,7 @@ import (
 	"os"
 
 	component "github.com/wago-org/component-model"
+	"github.com/wago-org/wago"
 )
 
 func main() {
@@ -45,11 +54,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	rt, err := component.NewRuntime(ctx)
+	wagoRT := wago.NewRuntime()
+	defer wagoRT.Close()
+
+	rt, err := component.NewRuntime(ctx, wagoRT)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer rt.Close()
 
 	comp, err := rt.Compile(ctx, wasm)
 	if err != nil {
@@ -152,17 +163,39 @@ fmt.Println("exports:", comp.Exports())
 
 ## Run a Preview 2 command
 
-If your component targets WASI Preview 2 or Preview 3, you do not need to wire WASI interfaces by hand. Use [`github.com/wago-org/wasi`](./wasi), which links the WASI world and detects the preview from the binary:
+If your component targets WASI Preview 2 or Preview 3, you do not need to wire WASI interfaces by hand. Use [`github.com/wago-org/wasi`](./wasi), which links the WASI world and detects the preview from the binary.
+
+Try it with the WASI repository's precompiled Rust Preview 2 smoke component:
+
+```sh
+go get github.com/wago-org/wasi@744017d
+curl -fsSL https://raw.githubusercontent.com/wago-org/wasi/main/p2/testdata/rust_smoke.component.wasm -o p2-smoke.wasm
+```
+
+Run it from Go:
 
 ```go
-err := wasi.Run(ctx, wasm,
-	wasi.WithArgs("command.component.wasm", "alpha", "beta"),
+wasm, err := os.ReadFile("p2-smoke.wasm")
+if err != nil {
+	log.Fatal(err)
+}
+
+err = wasi.Run(ctx, rt, wasm,
+	wasi.WithArgs("rust-smoke", "alpha", "beta"),
 	wasi.WithEnv("WAGO_FLAVOR", "docs"),
-	wasi.WithInheritStdio(),
+	wasi.WithStdin(strings.NewReader("hello stdin")),
+	wasi.WithStdout(os.Stdout),
+	wasi.WithStderr(os.Stderr),
 )
 ```
 
-Read the [WASI guide](./wasi) for mounted directories, HTTP handlers, networking policies, and mixing WASI with your own host functions.
+Expected output:
+
+```text
+args=alpha,beta;env=docs;stdin=hello stdin;map=2;clock=true
+```
+
+Read the [WASI proposals overview](./wasi/proposals) for Preview 2 and Preview 3 capabilities including filesystem confinement, HTTP servers, sockets, and native async streams.
 
 ## Bound resources and memory
 
@@ -173,7 +206,10 @@ The Component Model runtime applies conservative limits by default:
 - **Canonical ABI transfers:** lifting guest values into Go memory is bounded to 64 MiB per transfer so aliased guest pointers cannot trigger unbounded host allocations.
 
 ```go
-rt, err := component.NewRuntime(ctx,
+wagoRT := wago.NewRuntime()
+defer wagoRT.Close()
+
+rt, err := component.NewRuntime(ctx, wagoRT,
 	component.WithMaxInstances(16),
 	component.WithMaxMemory(256 << 20),
 )
@@ -201,3 +237,20 @@ func (p *myPlugin) run(ctx context.Context, wasm []byte) error {
 ```
 
 For the underlying dependency and contract lifecycle, continue with [Contracts and dependencies](./plugins/authoring/contracts).
+
+## Where to go next
+
+<CardGroup>
+  <Card title="WASI previews and proposals" href="./wasi/proposals" icon="→">
+    Choose between Preview 1, Preview 2, and Preview 3 and see every supported WASI proposal.
+  </Card>
+  <Card title="Preview 3 and async components" href="./wasi/preview3-async" icon="⚡">
+    Run Preview 3 async streams, HTTP handlers, and custom WASI components.
+  </Card>
+  <Card title="HTTP and sockets" href="./wasi/http-and-sockets" icon="⇄">
+    Serve WASI HTTP components and configure outbound HTTP, TCP, UDP, and DNS policies.
+  </Card>
+  <Card title="Core WebAssembly proposals" href="./proposals" icon="⚙">
+    Enable and configure SIMD, WasmGC, Exception Handling, Tail Call, Memory64, and more.
+  </Card>
+</CardGroup>
