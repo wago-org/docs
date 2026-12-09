@@ -269,8 +269,8 @@ export default defineConfig({
       src: '/brand/mark.svg',
       alt: 'wago'
     },
-    // The dot-matrix wordmark is drawn inline by WagoLayout.vue so it follows
-    // the text color in both themes.
+    // The navbar shows only the logo tile; the site name lives in the
+    // "docs ▾" menu beside it.
     siteTitle: false,
     search: {
       provider: 'local',

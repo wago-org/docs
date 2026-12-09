@@ -1237,16 +1237,6 @@ body {
 .VPNavBarTitle .title {
   font-size: 0;
 }
-.wago-wordmark {
-  display: inline-flex;
-  color: var(--wago-text);
-}
-.wago-wordmark .wago-word {
-  display: block;
-  height: 22px;
-  width: auto;
-  margin-top: 8px; /* the g's descender hangs below the line */
-}
 
 .VPNavBarMenu .VPNavBarMenuLink,
 .VPNavBarMenuGroup .text {
@@ -1284,7 +1274,7 @@ body {
 }
 
 /* ---- Cross-site menu: the current site's name with a caret sits beside the
-   wordmark on wago.sh, docs.wago.sh, and plugins.wago.sh, and opens a menu of
+   logo on wago.sh, docs.wago.sh, and plugins.wago.sh, and opens a menu of
    all three. Keep the three copies in sync. ---- */
 .wago-sites {
   position: relative;
@@ -1300,7 +1290,7 @@ body {
   color: var(--wago-text);
   font-family: var(--wago-sans);
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1;
   list-style: none;
   cursor: pointer;
@@ -1384,7 +1374,7 @@ body {
   max-width: none !important;
 }
 /* Drop VitePress's sidebar-width title column so the switcher sits right
-   beside the wordmark, as it does on the other two sites. */
+   beside the logo, as it does on the other two sites. */
 .VPNavBar.has-sidebar .title {
   position: static !important;
   width: auto !important;
@@ -1480,9 +1470,6 @@ html:not(.dark) .theme-toggle__icon--sun {
   .VPNavBar .wrapper,
   .VPNavBar.has-sidebar .wrapper {
     padding: 0 14px !important;
-  }
-  .wago-wordmark {
-    display: none;
   }
   .wago-sites--bar {
     margin-left: 6px;

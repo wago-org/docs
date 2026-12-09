@@ -6,7 +6,6 @@ import VersionSwitcher from './VersionSwitcher.vue'
 import VersionBanner from './components/VersionBanner.vue'
 import SiteSwitcher from './SiteSwitcher.vue'
 import ThemeToggle from './ThemeToggle.vue'
-import wordmark from './wordmark.svg?raw'
 
 const { Layout } = DefaultTheme
 const { isDark } = useData()
@@ -41,7 +40,6 @@ watch(isDark, updateThemeColor)
 <template>
   <Layout>
     <template #nav-bar-title-after>
-      <span class="wago-wordmark" aria-hidden="true" v-html="wordmark" />
       <span class="visually-hidden">wago docs</span>
     </template>
     <template #nav-bar-content-before>
