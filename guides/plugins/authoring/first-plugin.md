@@ -21,7 +21,7 @@ Choose your public Go module path, name, description, version, license, reposito
 The complete [answer fixture](https://github.com/wago-org/docs/tree/c10fc427b008e71878e9cb890e2c609d0f008a8c/demos/fixtures/plugins-walkthrough/answer) uses `github.com/acme/wago-answer` as an example identity. It is local test code, not a package to install from that GitHub account.
 
 ::: info Canary dependency
-The beta.11 scaffold writes `github.com/wago-org/wago v0.1.0`, which is not published. Replace it with the public canary revision used by this walkthrough before generating the catalog:
+The current beta scaffold (including `beta.11` through `beta.15`) writes `github.com/wago-org/wago v0.1.0`, which is not published. Replace it with the public canary revision used by this walkthrough before generating the catalog:
 
 ```sh
 go mod edit -droprequire github.com/wago-org/wago

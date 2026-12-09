@@ -23,7 +23,7 @@ The exports include:
 
 ```text
 exports:
-  fib  func  (i32) -> i32
+  fib  func  (i32) -> i64
   memory  memory  min=0
 ```
 
@@ -120,17 +120,6 @@ The default is 4 MiB. Accepted capacities range from 512 KiB to 1 GiB and must b
 
 `--core 2` requests the strict Core 2 feature set; `--core 3` requests the complete Core 3 set on a supported target. The default chooses the best supported feature set. [Configuration](./configuration) covers compiler settings and their precedence.
 
-## Save compiled code for later
+## Package for distribution
 
-```sh
-wago build fib.wasm -o fib.wago
-wago run --allow-native-artifact --invoke fib fib.wago 20
-```
-
-```text
-6765
-```
-
-A `.wago` artifact contains native code. Enable `--allow-native-artifact` only for files you built or otherwise trust. It is an explicit trust decision, not a validator for downloaded machine code.
-
-Keep the original `.wasm`: the CLI's validation and module-inspection commands read Wasm, not `.wago` artifacts. Rebuild artifacts for each target platform, after incompatible Wago upgrades, and when the compiler or plugin configuration changes. For a distributable program that does not need Wago installed, [build a standalone executable](./standalone).
+For a distributable program that does not need Wago installed, compile the module into a [standalone executable](./standalone) with `wago compile`. If you embed Wago in a Go application and want to save precompiled `.wago` artifacts to skip startup compilation, see [Precompiled artifacts](../embed/artifacts).
