@@ -16,7 +16,7 @@ Download the WASI repository's precompiled read-only preopen command and create 
 mkdir wasi-fs
 cd wasi-fs
 go mod init example.com/wasi-fs
-go get github.com/wago-org/wasi@ea16f6b
+go get github.com/wago-org/wasi
 mkdir data
 printf 'hello from host\n' > data/message.txt
 curl -fsSL https://raw.githubusercontent.com/wago-org/wasi/main/examples/read-only-preopen/command.wasm -o read-only.wasm

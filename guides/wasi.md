@@ -21,14 +21,6 @@ mkdir guest data
 printf 'hello from host\n' > data/message.txt
 ```
 
-::: info Canary Go API
-The unified `wasi.With*` options, `wasi.NewCommand`, `wasi.NewComponent`, and `wasi.NewHTTPHandler` APIs shown in this guide require the simplified WASI API (after `v0.3.2`). Until the next tag is published, fetch it by commit:
-
-```sh
-go get github.com/wago-org/wasi@ea16f6b
-```
-:::
-
 Save `guest/main.go`:
 
 ```go

@@ -18,7 +18,7 @@ Download the precompiled Preview 3 HTTP handler fixture and run a local server:
 mkdir wasi-http
 cd wasi-http
 go mod init example.com/wasi-http
-go get github.com/wago-org/wasi@ea16f6b
+go get github.com/wago-org/wasi
 curl -fsSL https://raw.githubusercontent.com/wago-org/wasi/main/p3/testdata/http_server.wasm -o http_server.wasm
 ```
 

@@ -47,7 +47,7 @@ wago add wago-org/wasi
 Installing `/p2`, `/p3`, or the root bundle pulls in `github.com/wago-org/component-model` automatically. Installing `/p1` keeps the Component Model runtime out of your project.
 
 ::: info Manager compatibility on beta.15
-On the `v0.1.0-beta.15` manager, `wago-org/wasi@v0.3.2` and `github.com/wago-org/component-model@v0.1.7` fail to build because they depend on post-`beta.15` Wago APIs. For Preview 1 on `beta.15`, pin `wago add 'wago-org/wasi/p1@0.3.1'`. For Go embedding with the simplified `With*` API, fetch `go get github.com/wago-org/wasi@ea16f6b`.
+On the `v0.1.0-beta.15` manager, `wago-org/wasi@v0.3.2` and newer fail to build because they depend on post-`beta.15` Wago APIs. For Preview 1 on `beta.15`, pin `wago add 'wago-org/wasi/p1@0.3.1'`.
 :::
 
 ## Supported WASI proposals

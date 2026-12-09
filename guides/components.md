@@ -20,14 +20,6 @@ go get github.com/wago-org/component-model
 curl -fsSL https://raw.githubusercontent.com/wago-org/component-model/main/testdata/adder.wasm -o adder.wasm
 ```
 
-::: info Canary Go API
-The simplified `rt.Compile`, `component.Call[T]`, and `component.NewImports()` APIs shown in this guide require the updated Component Model API (after `v0.1.7`). Until the next tag is published, fetch it by commit:
-
-```sh
-go get github.com/wago-org/component-model@0203b76
-```
-:::
-
 The fixture is already compiled. You do not need Rust or `wasm-tools` to run it.
 
 ## Compile and call an export
@@ -168,7 +160,7 @@ If your component targets WASI Preview 2 or Preview 3, you do not need to wire W
 Try it with the WASI repository's precompiled Rust Preview 2 smoke component:
 
 ```sh
-go get github.com/wago-org/wasi@ea16f6b
+go get github.com/wago-org/wasi
 curl -fsSL https://raw.githubusercontent.com/wago-org/wasi/main/p2/testdata/rust_smoke.component.wasm -o p2-smoke.wasm
 ```
 

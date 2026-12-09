@@ -16,7 +16,7 @@ Download the precompiled Preview 3 stdio component (which reads from a `wasi:cli
 mkdir wasi-p3
 cd wasi-p3
 go mod init example.com/wasi-p3
-go get github.com/wago-org/wasi@ea16f6b
+go get github.com/wago-org/wasi
 curl -fsSL https://raw.githubusercontent.com/wago-org/wasi/main/p3/testdata/stdio.wasm -o p3-stdio.wasm
 ```
 
