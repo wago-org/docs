@@ -7,7 +7,7 @@ import { publishedCanaryPath, scopeVersionedHtmlLinks, versionDirectory } from '
 
 const origin = 'https://docs.wago.sh'
 const tagline = 'A wonderfully quick, compact, and extensible WebAssembly runtime for Go'
-const socialImage = 'https://wago.sh/assets/og-card.png'
+const socialImage = 'https://wago.sh/assets/og-card.png?v=3'
 const sourceRoot = fileURLToPath(new URL('..', import.meta.url))
 const canaryBase = docsVersions.find(({ label, group }) => label === 'canary' && group === 'channel')?.base
 if (!canaryBase) throw new Error('versions.json must publish canary documentation at a non-root base')
@@ -166,11 +166,11 @@ export default defineConfig({
     }
   },
   head: [
-    ['meta', { name: 'theme-color', content: '#1a1547' }],
+    ['meta', { name: 'theme-color', content: '#0b0a10' }],
     [
       'script',
       {},
-      `(function(){try{var query=window.matchMedia('(prefers-color-scheme: dark)');var system=query.matches?'dark':'light';var key='wagoDocsSystemTheme';var previous=localStorage.getItem(key);if(previous&&previous!==system)localStorage.removeItem('vitepress-theme-appearance');localStorage.setItem(key,system);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',system==='dark'?'#1a1547':'#f7f4ff')}catch(_){}})()`
+      `(function(){try{var query=window.matchMedia('(prefers-color-scheme: dark)');var system=query.matches?'dark':'light';var key='wagoDocsSystemTheme';var previous=localStorage.getItem(key);if(previous&&previous!==system)localStorage.removeItem('vitepress-theme-appearance');localStorage.setItem(key,system);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',system==='dark'?'#0b0a10':'#fbfbfd')}catch(_){}})()`
     ],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
@@ -181,8 +181,8 @@ export default defineConfig({
         href: 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap'
       }
     ],
-    ['link', { rel: 'icon', type: 'image/png', href: '/wago-logo.png' }],
-    ['link', { rel: 'apple-touch-icon', href: '/wago-logo.png' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/brand/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/brand/apple-touch-icon-180.png' }],
     ['link', { rel: 'alternate', type: 'text/plain', href: '/llms.txt', title: 'Wago documentation for language models' }],
     ['link', { rel: 'alternate', type: 'application/json', href: '/data/docs.json', title: 'Structured Wago documentation index' }]
   ],
@@ -215,7 +215,7 @@ export default defineConfig({
           '@id': `${origin}/#organization`,
           name: 'Wago',
           url: 'https://wago.sh/',
-          logo: `${origin}/wago-logo.png`,
+          logo: `${origin}/brand/icon-512.png`,
           sameAs: ['https://github.com/wago-org/wago']
         },
         {
@@ -263,11 +263,15 @@ export default defineConfig({
   },
 
   themeConfig: {
+    // The logo goes to wago.sh on all three sites, like the main site's.
+    logoLink: { link: 'https://wago.sh/', target: '_self' },
     logo: {
-      src: '/wago-logo.png',
-      alt: 'Wago'
+      src: '/brand/icon-512.png',
+      alt: 'wago'
     },
-    siteTitle: 'wago',
+    // The navbar shows only the logo tile; the site name lives in the
+    // "docs ▾" menu beside it.
+    siteTitle: false,
     search: {
       provider: 'local',
       options: {
