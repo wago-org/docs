@@ -1,141 +1,180 @@
 ---
-description: Compile and call WebAssembly components from Go, bind ordinary Go functions as WIT host imports, and configure limits and security defaults.
+description: Compile and call WebAssembly components from Go, bind ordinary Go functions as WIT host imports, and bound instance resources.
 ---
 
 # Run a WebAssembly component
 
-[`github.com/wago-org/component-model`](https://github.com/wago-org/component-model) is Wago's optional WebAssembly Component Model runtime. It decodes components, links embedded core modules, implements Canonical ABI lift and lower, and executes both synchronous and asynchronous components. Core-only Wago programs do not link it.
+A WebAssembly component wraps one or more core Wasm modules behind typed WIT interfaces. Wago's optional [`github.com/wago-org/component-model`](https://github.com/wago-org/component-model) package decodes components, links their core-module graphs, and handles Canonical ABI lift and lower. Core-only Wago programs do not link it.
 
-## Install
+Here you will download a compiled component, call its typed export from Go, bind ordinary Go functions as host imports, and configure resource limits. You need [Go 1.22 or newer](https://go.dev/dl/).
+
+## Set up a small project
+
+Create a Go module and download the Component Model repository's small `adder.wasm` fixture:
 
 ```sh
+mkdir component-walkthrough
+cd component-walkthrough
+go mod init example.com/component-walkthrough
 go get github.com/wago-org/component-model
+curl -fsSL https://raw.githubusercontent.com/wago-org/component-model/main/testdata/adder.wasm -o adder.wasm
 ```
 
-Or add the plugin to a Wago CLI project:
+The fixture is already compiled. You do not need Rust or `wasm-tools` to run it.
 
-```sh
-wago add github.com/wago-org/component-model
-```
+## Compile and call an export
 
-## Quick start
-
-Start a `Runtime`, compile a `.wasm` component once, and call its exports:
+Save `main.go`:
 
 ```go
-rt, err := component.NewRuntime(ctx)
-if err != nil {
-    return err
-}
-defer rt.Close()
+package main
 
-comp, err := rt.Compile(ctx, wasm)
-if err != nil {
-    return err
-}
-defer comp.Close()
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
 
-sum, err := component.Call[uint32](ctx, comp, "component:adder/calc#add", uint32(2), uint32(3))
-fmt.Printf("add(2, 3) = %d\n", sum)
+	component "github.com/wago-org/component-model"
+)
+
+func main() {
+	ctx := context.Background()
+	wasm, err := os.ReadFile("adder.wasm")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	rt, err := component.NewRuntime(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rt.Close()
+
+	comp, err := rt.Compile(ctx, wasm)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer comp.Close()
+
+	sum, err := component.Call[uint32](ctx, comp, "component:adder/calc#add", uint32(2), uint32(3))
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("add(2, 3) = %d\n", sum)
+}
 ```
 
-- `comp.Call(ctx, export, args...)` creates a fresh instance per call, reuses the compiled code, and handles both synchronous and asynchronous exports.
-- Use `"interface#member"` to call a function exported inside an interface (for example `"component:adder/calc#add"`).
+Run it:
+
+```sh
+go run .
+```
+
+Expected output:
+
+```text
+add(2, 3) = 5
+```
+
+A few things to notice:
+
+- `rt.Compile(ctx, wasm)` decodes the component once and reuses its compiled core modules across calls. Each `Call` creates a fresh, isolated instance.
+- Interface exports use `"interface#member"` (here `"component:adder/calc#add"`). Top-level function exports use just their name (for example `"add"`).
 - `component.Call[R](ctx, caller, export, args...)` unwraps a single typed result and works on both `*component.Component` and `*component.Instance`.
-- For one-off calls without compiling first, call `rt.Call(ctx, wasm, "add", uint32(2), uint32(3))`.
+- Both synchronous and asynchronous exports use the same `Call` method. For a quick one-off call without compiling first, use `rt.Call(ctx, wasm, export, args...)`.
 
 ## Add host functions
 
-Pass ordinary Go functions with `component.Func`. The linker reads the WIT signature directly from the component binary and verifies parameter and return types automatically:
+When a component imports functions from the host, bind ordinary Go functions with `component.Func`. The linker reads the WIT signature straight from the component binary and checks your Go parameter and return types automatically:
 
 ```go
 comp, err := rt.Compile(ctx, wasm,
-    component.Func("example:host/math@1.0.0", "increment", func(v uint32) uint32 {
-        return v + 1
-    }),
-    component.Func("example:host/log@1.0.0", "write", func(ctx context.Context, msg string) error {
-        fmt.Println(msg)
-        return nil
-    }),
+	component.Func("example:host/math@1.0.0", "increment", func(v uint32) uint32 {
+		return v + 1
+	}),
+	component.Func("example:host/log@1.0.0", "write", func(ctx context.Context, msg string) error {
+		fmt.Println("guest:", msg)
+		return nil
+	}),
 )
 ```
 
 `component.Func` accepts:
 
-- **Ordinary Go functions** with an optional leading `context.Context`, any number of supported parameters (`bool`, `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `component.Char`, `string`, `[]byte`), and `()`, `error`, `R`, or `(R, error)` returns.
-- **Standalone function imports** by passing `""` as the member name: `component.Func("adjust", "", fn)`.
-- **Raw handlers** (`component.HostFunc`, `component.InstanceHostFunc`, `component.AsyncHostFunc`) for composite WIT types, streams, futures, or instance state.
+- Ordinary Go functions with an optional leading `context.Context`, any number of supported parameters (`bool`, `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `component.Char`, `string`, `[]byte`), and `()`, `error`, `R`, or `(R, error)` returns.
+- Standalone function imports by passing `""` as the member name: `component.Func("adjust", "", fn)`.
+- Low-level `component.HostFunc`, `component.InstanceHostFunc`, or `component.AsyncHostFunc` callbacks when you need composite WIT types, streams, futures, or per-instance state.
 
-Group multiple members of the same interface with `component.Interface`:
+If an interface has several functions or resources, group them with `component.Interface`:
 
 ```go
 mathHost := component.Interface("example:host/math@1.0.0").
-    Func("add", func(a, b uint32) uint32 { return a + b }).
-    Func("sub", func(a, b uint32) uint32 { return a - b }).
-    Build()
+	Func("add", func(a, b uint32) uint32 { return a + b }).
+	Func("sub", func(a, b uint32) uint32 { return a - b }).
+	Build()
 
 comp, err := rt.Compile(ctx, wasm, mathHost)
 ```
 
-## Multiple calls on one instance
+::: info Strict imports by default
+Missing host imports fail closed before guest code runs. If you intentionally want to instantiate a component without binding unused imports, pass `component.AllowUnboundImports()`.
+:::
 
-Use `WithInstance` to make multiple calls against the same guest state, pass per-call host imports, or work with returned streams, futures, or resources. The instance closes automatically when the callback returns:
+## Make multiple calls on one instance
+
+`comp.Call` creates a fresh instance every time. When you want multiple calls to share guest state, pass per-call host imports, or work with returned streams, futures, or resources, use `WithInstance`. The instance closes automatically when the callback returns:
 
 ```go
 err = comp.WithInstance(ctx, func(in *component.Instance) error {
-    a, err := component.Call[uint32](ctx, in, "step", uint32(1))
-    if err != nil {
-        return err
-    }
-    b, err := component.Call[uint32](ctx, in, "step", a)
-    if err != nil {
-        return err
-    }
-    fmt.Println(b)
-    return nil
+	a, err := component.Call[uint32](ctx, in, "step", uint32(1))
+	if err != nil {
+		return err
+	}
+	b, err := component.Call[uint32](ctx, in, "step", a)
+	if err != nil {
+		return err
+	}
+	fmt.Println("after two steps:", b)
+	return nil
 })
 ```
 
-For interface members inside a hot loop, `in.CallExport(ctx, "component:adder/calc", "add", uint32(2), uint32(3))` avoids string concatenation on each call.
+Inside a tight loop calling an interface member, `in.CallExport(ctx, "component:adder/calc", "add", uint32(2), uint32(3))` avoids concatenating `"interface#member"` on every call.
 
-## Inspect a component
-
-Inspect a compiled component's imports and exports without instantiating it:
+You can also inspect what a compiled component imports and exports before instantiating it:
 
 ```go
-imports := comp.Imports()             // top-level imports
-members := comp.ImportMembers("host") // members of an imported interface
-exports := comp.Exports()             // top-level export names
-ifaces  := comp.InterfaceExports()    // exported WIT interfaces
+fmt.Println("imports:", comp.Imports())
+fmt.Println("exports:", comp.Exports())
 ```
 
 ## Run a Preview 2 command
 
-To run WASI Preview 2 or Preview 3 command components, use [`github.com/wago-org/wasi`](./wasi). It wires the WASI interfaces and auto-detects the preview:
+If your component targets WASI Preview 2 or Preview 3, you do not need to wire WASI interfaces by hand. Use [`github.com/wago-org/wasi`](./wasi), which links the WASI world and detects the preview from the binary:
 
 ```go
 err := wasi.Run(ctx, wasm,
-    wasi.Args("command.wasm", "alpha", "beta"),
-    wasi.Env("WAGO_FLAVOR", "docs"),
-    wasi.InheritStdio(),
+	wasi.Args("command.component.wasm", "alpha", "beta"),
+	wasi.Env("WAGO_FLAVOR", "docs"),
+	wasi.InheritStdio(),
 )
 ```
 
-See the [WASI guide](./wasi) for directories, HTTP handlers, networking policies, and custom WASI components.
+Read the [WASI guide](./wasi) for mounted directories, HTTP handlers, networking policies, and mixing WASI with your own host functions.
 
-## Limits and security defaults
+## Bound resources and memory
 
-The Component Model runtime fails closed by default:
+The Component Model runtime applies conservative limits by default:
 
-- **Strict host imports:** missing host imports fail before guest code runs. Pass `component.AllowUnboundImports()` only when intentionally instantiating a component with unused imports.
-- **Anti-amplification load budget:** Canonical ABI lifts cap materialized host memory at 64 MiB per transfer, preventing aliased-pointer OOM attacks.
-- **Handle table limit:** each instance defaults to 4,096 live handles (resources, streams, futures, and subtasks). Override with `component.MaxHandles(n)`.
-- **Core instance and memory limits:** cap live core instances and combined declared maximum linear memory on the runtime:
+- **Core instances and linear memory:** configure runtime-wide ceilings with `component.WithMaxInstances(n)` and `component.WithMaxMemory(bytes)` on `NewRuntime`.
+- **Live handles:** each instance defaults to 4,096 live handles (resources, streams, futures, and subtasks). Change it per component or instance with `component.MaxHandles(n)`.
+- **Canonical ABI transfers:** lifting guest values into Go memory is bounded to 64 MiB per transfer so aliased guest pointers cannot trigger unbounded host allocations.
 
 ```go
 rt, err := component.NewRuntime(ctx,
-    component.WithMaxInstances(16),
-    component.WithMaxMemory(256 << 20),
+	component.WithMaxInstances(16),
+	component.WithMaxMemory(256 << 20),
 )
 ```
 
@@ -145,19 +184,19 @@ If you are authoring a Wago plugin rather than embedding directly in Go, declare
 
 ```go
 func (p *myPlugin) Register(reg *wago.Registrar) error {
-    var err error
-    p.components, err = plugin.Require(reg, component.Contract)
-    return err
+	var err error
+	p.components, err = plugin.Require(reg, component.Contract)
+	return err
 }
 
 func (p *myPlugin) run(ctx context.Context, wasm []byte) error {
-    return p.components.With(func(service component.Service) error {
-        return service.WithInstance(ctx, wasm, func(in *component.Instance) error {
-            _, err := in.Call(ctx, "run")
-            return err
-        })
-    })
+	return p.components.With(func(service component.Service) error {
+		return service.WithInstance(ctx, wasm, func(in *component.Instance) error {
+			_, err := in.Call(ctx, "run")
+			return err
+		})
+	})
 }
 ```
 
-For the underlying dependency and contract lifecycle, read [Contracts and dependencies](./plugins/authoring/contracts).
+For the underlying dependency and contract lifecycle, continue with [Contracts and dependencies](./plugins/authoring/contracts).
