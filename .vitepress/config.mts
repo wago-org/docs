@@ -7,7 +7,7 @@ import { publishedCanaryPath, scopeVersionedHtmlLinks, versionDirectory } from '
 
 const origin = 'https://docs.wago.sh'
 const tagline = 'A wonderfully quick, compact, and extensible WebAssembly runtime for Go'
-const socialImage = 'https://wago.sh/assets/og-card.png'
+const socialImage = 'https://wago.sh/assets/og-card.png?v=3'
 const sourceRoot = fileURLToPath(new URL('..', import.meta.url))
 const canaryBase = docsVersions.find(({ label, group }) => label === 'canary' && group === 'channel')?.base
 if (!canaryBase) throw new Error('versions.json must publish canary documentation at a non-root base')
@@ -215,7 +215,7 @@ export default defineConfig({
           '@id': `${origin}/#organization`,
           name: 'Wago',
           url: 'https://wago.sh/',
-          logo: `${origin}/wago-logo.png`,
+          logo: `${origin}/brand/icon-512.png`,
           sameAs: ['https://github.com/wago-org/wago']
         },
         {
@@ -266,7 +266,7 @@ export default defineConfig({
     // The logo goes to wago.sh on all three sites, like the main site's.
     logoLink: { link: 'https://wago.sh/', target: '_self' },
     logo: {
-      src: '/brand/mark.svg',
+      src: '/brand/icon-512.png',
       alt: 'wago'
     },
     // The navbar shows only the logo tile; the site name lives in the
