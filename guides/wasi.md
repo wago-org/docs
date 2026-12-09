@@ -1,112 +1,108 @@
 ---
-description: Run a WASI Preview 1 command, pass arguments and environment, configure streams and mounts, and choose the Preview 2 path.
+description: Run WASI Preview 1, Preview 2, and Preview 3 commands, HTTP handlers, and custom components from Go or the Wago CLI.
 ---
 
 # Run a WASI command
 
-[Using plugins](../using-plugins) gets a Preview 1 hello-world running. Here you will build your own command, pass it arguments, and choose which host resources it can see.
+[Using plugins](../using-plugins) gets a hello-world WASI module running from the CLI. Here you will build a real command, run it from Go with arguments, environment values, and a mounted directory, reuse compiled code across runs, and serve a WASI HTTP component.
 
-You need a standard Wago runtime, Go 1.22 or newer, and a project directory with `wago.json`.
-
-## Choose the preview
-
-Add the provider that matches the guest:
-
-- **Preview 1** imports the core module `wasi_snapshot_preview1`. Use `wago add wago-org/wasi/p1` and `wago run`.
-- **Preview 2** uses component interfaces such as `wasi:cli/run`. Use the typed command service described in [Component Model](./components#run-a-preview-2-command).
-
-The root `wago-org/wasi` bundles both previews. An interactive root install offers a provider choice; a non-interactive root install selects everything. Preview 1 alone does not activate the Component Model provider.
-
-WASI and Component Model support are experimental. Preview 1 supports Wago's six desktop OS/architecture pairs. Preview 2 currently excludes `darwin/amd64`; check the provider's platform declaration before choosing a deployment target.
+You need [Go 1.22 or newer](https://go.dev/dl/). The Go embedding examples do not require the Wago CLI.
 
 ## Build a small command
 
-Save this as `main.go` in your project:
+Create a project directory and a small Go guest that prints its arguments, an environment variable, and a file under `/data`:
+
+```sh
+mkdir wasi-walkthrough
+cd wasi-walkthrough
+go mod init example.com/wasi-walkthrough
+go get github.com/wago-org/wasi
+mkdir guest data
+printf 'hello from host\n' > data/message.txt
+```
+
+Save `guest/main.go`:
 
 ```go
 package main
 
 import (
-    "fmt"
-    "os"
-    "strings"
+	"fmt"
+	"os"
+	"strings"
 )
 
 func main() {
-    fmt.Println("args:", strings.Join(os.Args[1:], ", "))
-    fmt.Println("greeting:", os.Getenv("GREETING"))
+	fmt.Println("args:", strings.Join(os.Args[1:], ", "))
+	fmt.Println("greeting:", os.Getenv("GREETING"))
+	if msg, err := os.ReadFile("/data/message.txt"); err == nil {
+		fmt.Print("file: ", string(msg))
+	}
 }
 ```
 
-Build it for WASI Preview 1:
+Compile it for WASI Preview 1:
 
 ::: code-group
 
 ```sh [macOS / Linux]
-GOOS=wasip1 GOARCH=wasm go build -o command.wasm main.go
+GOOS=wasip1 GOARCH=wasm go build -o command.wasm ./guest
 ```
 
 ```powershell [Windows]
 $env:GOOS = 'wasip1'
 $env:GOARCH = 'wasm'
-go build -o command.wasm main.go
+go build -o command.wasm ./guest
 Remove-Item Env:GOOS, Env:GOARCH
 ```
 
 :::
 
-The environment overrides apply to the guest build. Clear them before Wago builds native plugins.
+Clear `GOOS` and `GOARCH` before building native Go host programs.
 
-If this is a new directory, initialize it and install Preview 1:
+## Run it from Go
 
-```sh
-wago init --run
-wago add wago-org/wasi/p1
-```
+Save `main.go`:
 
-Review the source and four requested Authorities: defining imports in exactly `wasi_snapshot_preview1`, identifying callers, reading guest arguments, and observing instance close. These grants let the plugin integrate with Wago. The plugin still runs as native Go code.
+```go
+package main
 
-## Pass arguments
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
 
-Inspect the imports, then run the command:
+	"github.com/wago-org/wasi"
+)
 
-```sh
-wago module imports command.wasm
-wago run command.wasm alpha beta
-```
+func main() {
+	wasm, err := os.ReadFile("command.wasm")
+	if err != nil {
+		log.Fatal(err)
+	}
 
-Expected output:
-
-```text
-args: alpha, beta
-greeting:
-```
-
-The file path is `argv[0]`; the trailing values become the remaining guest arguments. To pass a guest argument that looks like a Wago flag, use `--`:
-
-```sh
-wago run command.wasm -- --help
-```
-
-The guest prints `args: --help`. Core exports with parameters still use Wago's typed invocation rules; this example runs a no-argument `_start` command.
-
-## Choose environment values
-
-WASI starts with an empty guest environment. It does not inherit the host process environment.
-
-Save `wasi-config.json`:
-
-```json
-{
-  "env": ["GREETING=hello from Wago"]
+	err = wasi.Run(context.Background(), wasm,
+		wasi.WithArgs("command.wasm", "alpha", "beta"),
+		wasi.WithEnv("GREETING", "hello from Wago"),
+		wasi.WithStdout(os.Stdout),
+		wasi.WithStderr(os.Stderr),
+		wasi.WithReadOnlyDir("./data", "/data"),
+	)
+	if err != nil {
+		if code, ok := wasi.ExitCode(err); ok {
+			fmt.Fprintf(os.Stderr, "guest exited with status %d\n", code)
+			os.Exit(int(code))
+		}
+		log.Fatal(err)
+	}
 }
 ```
 
-Apply it and run again:
+Run it:
 
 ```sh
-wago plugin config github.com/wago-org/wasi/p1 --file wasi-config.json
-wago run command.wasm alpha beta
+go run .
 ```
 
 Expected output:
@@ -114,25 +110,137 @@ Expected output:
 ```text
 args: alpha, beta
 greeting: hello from Wago
+file: hello from host
 ```
 
-Configuration is a complete replacement. Include every setting you want to keep when changing the JSON. Commit the reviewed lockfile, but do not put secrets in a committed `env` value.
+`wasi.Run` detects Preview 1, Preview 2, or Preview 3 from the binary automatically. Everything starts locked down: stdin is EOF, stdout and stderr are discarded, the environment is empty, no directories are visible, and networking is denied. Pass only the options the guest needs:
 
-::: warning Check startup after a configuration change
-The command rebuilds the runtime, but provider-specific validation happens when the plugin loads. Run a small guest after changing settings. If it fails, restore the last working JSON with `wago plugin config ... --file`.
+- Use `wasi.WithInheritStdio()` if you want to attach `os.Stdin`, `os.Stdout`, and `os.Stderr` in one call.
+- Use `wasi.WithEnv(key, value)` or `wasi.WithEnvMap(m)` to pass explicit environment variables. The host environment is never inherited implicitly.
+- Use `wasi.ExitCode(err)` to read the guest's exit status across all three previews. It returns `(0, true)` when `err == nil`, `(code, true)` for a guest exit, and `(0, false)` when a run fails without an exit status.
 
-Running `wago plugin config <id>` without a JSON value or file sets `{}`. It does not prompt for configuration.
-:::
+## Reuse compiled code across runs
 
-## Choose streams
+`wasi.Run` compiles the binary and tears down its runtime on every call. When you run the same command repeatedly, prepare it once with `wasi.NewCommand`. Each `Run` gets a fresh, isolated instance while reusing the compiled machine code:
 
-By default, stdin, stdout, and stderr are attached to the host process. Pipe input and redirect output in the shell as usual.
+```go
+cmd, err := wasi.NewCommand(ctx, wasm,
+	wasi.WithReadOnlyDir("./data", "/data"),
+)
+if err != nil {
+	return err
+}
+defer cmd.Close()
 
-For a guest that must not wait for input, add `"stdin": "eof"` to its configuration. To suppress an output stream, use `"stdout": "discard"` or `"stderr": "discard"`. Keep output inherited while debugging so you can see the guest's diagnostics.
+for _, name := range []string{"first", "second"} {
+	var out bytes.Buffer
+	err := cmd.Run(ctx,
+		wasi.WithArgs("command.wasm", name),
+		wasi.WithEnv("GREETING", "hi "+name),
+		wasi.WithStdout(&out),
+	)
+	if err != nil {
+		return err
+	}
+	fmt.Print(out.String())
+}
+```
+
+Options passed to `NewCommand` become defaults for every run. Options passed to `cmd.Run` extend or override them for that single run.
 
 ## Grant a directory
 
-There are no filesystem mounts by default. For a guest that reads `/data`, create a host directory and add a rights-bearing mount to the configuration. Replace the host path with your directory's clean absolute path:
+There are no filesystem mounts by default. In Go, choose the mount helper that matches what the guest should be able to do:
+
+- `wasi.WithReadOnlyDir("./data", "/data")` mounts a directory read-only.
+- `wasi.WithReadWriteDir("./data", "/data")` grants read, write, and directory-mutation rights.
+- `wasi.WithMount(wasi.Preopen{...})` gives fine-grained control over `Read`, `Write`, and `MutateDirectory` individually.
+
+Relative host paths passed to `WithReadOnlyDir` and `WithReadWriteDir` are resolved to absolute paths automatically. The guest cannot escape the mounted directory through `..` traversal or symlinks—Wago confines lookups with Linux `openat2`/`RESOLVE_BENEATH`, macOS pinned-parent `O_NOFOLLOW` descriptor walks, and Windows root-relative NT handles.
+
+## Serve a WASI HTTP component
+
+If your component exports a WASI Preview 2 or Preview 3 HTTP handler, wrap it as a standard Go `http.Handler` with `wasi.NewHTTPHandler`:
+
+```go
+handler, err := wasi.NewHTTPHandler(ctx, wasm)
+if err != nil {
+	return err
+}
+defer handler.Close()
+
+server := &http.Server{
+	Addr:              "127.0.0.1:8080",
+	Handler:           handler,
+	ReadHeaderTimeout: 5 * time.Second,
+}
+return server.Serve(listener)
+```
+
+Each incoming HTTP request runs in a fresh guest instance and reuses the compiled code.
+
+Outbound HTTP and sockets are denied by default. To allow outbound HTTP requests only to specific resolved addresses, create a transport with `wasi.NewHTTPTransport` and pass it via `wasi.WithHTTPClient`:
+
+```go
+transport, err := wasi.NewHTTPTransport(
+	wasi.WithTransportTCP(netip.MustParseAddrPort("127.0.0.1:9000")),
+)
+if err != nil {
+	return err
+}
+defer transport.CloseIdleConnections()
+
+handler, err := wasi.NewHTTPHandler(ctx, wasm,
+	wasi.WithHTTPClient(transport),
+)
+```
+
+For Preview 3 middleware components that forward requests upstream through `wasi:http/handler`, pass `wasi.WithHTTPNext(upstreamTransport)`. For raw guest sockets or DNS in a command or component, use `wasi.WithAllowTCP(addrs...)`, `wasi.WithSocketPolicy(fn)`, and `wasi.WithDNS(fn)`.
+
+## Run a custom WASI component
+
+Some components import WASI alongside your own custom WIT host functions. Build your custom imports with `component.NewImports()` (the same pattern as `wago.NewImports()`) and pass them to `wasi.NewComponent` with `wasi.WithImports`:
+
+```go
+imports := component.NewImports()
+imports.HostFunc("app", "report-resolution", func(resolution uint64) {
+	fmt.Printf("monotonic clock resolution: %d ns\n", resolution)
+})
+
+comp, err := wasi.NewComponent(ctx, wasm,
+	wasi.WithImports(imports),
+)
+if err != nil {
+	return err
+}
+defer comp.Close()
+
+resolution, err := component.Call[uint64](ctx, comp, "report-clock")
+```
+
+For a single host function, `wasi.WithHostFunc(iface, name, fn)` is a shorthand. If you already have a shared `*component.Runtime`, pass `wasi.WithRuntime(rt)` to `wasi.Run` or `wasi.NewHTTPHandler` so both share the same runtime.
+
+Use `comp.WithInstance(ctx, func(in *component.Instance) error { ... }, opts...)` when you need multiple calls on the same guest state or per-call options.
+
+## Run from the Wago CLI
+
+If you are using the Wago CLI instead of embedding in Go, install the WASI provider into a local project:
+
+```sh
+wago init --run
+wago add wago-org/wasi/p1
+```
+
+Adding `wago-org/wasi` without a suffix lets you pick Preview 1, Preview 2, Preview 3, or the full bundle. Core-only Preview 1 projects do not load the Component Model runtime.
+
+Run a Preview 1 command with arguments (use `--` before guest flags):
+
+```sh
+wago run command.wasm alpha beta
+wago run command.wasm -- --help
+```
+
+To configure environment variables or directory mounts for the CLI plugin, save `wasi-config.json` with clean absolute host paths:
 
 ```json
 {
@@ -148,25 +256,15 @@ There are no filesystem mounts by default. For a guest that reads `/data`, creat
 }
 ```
 
-On Windows, use a native absolute host path such as `C:\\guest-data` in JSON. The guest path remains `/data`.
-
-- `read` permits reads and metadata beneath the mounted directory.
-- `write` permits file writes and related metadata changes.
-- `mutateDirectory` permits creating, removing, and renaming directory entries.
-
-No rights are implied by the other fields. Add write or directory-mutation access only when the guest needs it. Host paths must exist and name directories. The guest cannot escape the mounted directory through path traversal or a symlink. Whether a safe internal symlink or `..` path is accepted depends on the preview and host filesystem implementation.
-
-A guest may request more WASI descriptor rights than its high-level operation suggests. In the walkthrough, Go 1.27's `os.ReadFile` requested rights beyond a read-only mount and received `Capabilities insufficient`. Diagnose the requested rights before widening access; a read-only task should keep a read-only grant. See [WASI access failures](../troubleshooting/plugins-and-builds#wasi-access-fails).
-
-## Keep the runtime reproducible
+Apply it and run again:
 
 ```sh
-wago plugin tree
-wago plugin inspect github.com/wago-org/wasi/p1
-wago plugin rebuild --locked
+wago plugin config github.com/wago-org/wasi/p1 --file wasi-config.json
 wago run command.wasm alpha beta
 ```
 
-Commit `wago.json` and `wago-lock.json`. The lockfile records the exact provider, configuration, and reviewed Authorities.
+::: warning Check startup after a CLI configuration change
+`wago plugin config` replaces the entire JSON object. Include every setting you want to keep, and run a small guest afterward to verify startup validation. Commit `wago.json` and `wago-lock.json` so your reviewed provider configuration stays reproducible. Running `wago plugin config <id>` without a value resets it to `{}`.
+:::
 
-Preview 1 commands can also be compiled into a [standalone executable](./cli/standalone). For Preview 2 components or custom WIT exports, continue with [Component Model](./components).
+Preview 1 commands can also be compiled into a [standalone executable](./cli/standalone). To work directly with WebAssembly components and custom WIT interfaces from Go, continue with [Component Model](./components).
