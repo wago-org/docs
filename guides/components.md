@@ -1,158 +1,163 @@
 ---
-description: Invoke a typed Component Model export from Go and run a WASI Preview 2 command through a scoped service lease.
+description: Compile and call WebAssembly components from Go, bind ordinary Go functions as WIT host imports, and configure limits and security defaults.
 ---
 
 # Run a WebAssembly component
 
-A component can connect core Wasm modules behind typed interfaces. Wago's optional [Component Model plugin](https://github.com/wago-org/component-model) handles that graph and the Canonical ABI. The [WASI plugin](https://github.com/wago-org/wasi) supplies Preview 2 command policy and host interfaces.
+[`github.com/wago-org/component-model`](https://github.com/wago-org/component-model) is Wago's optional WebAssembly Component Model runtime. It decodes components, links embedded core modules, implements Canonical ABI lift and lower, and executes both synchronous and asynchronous components. Core-only Wago programs do not link it.
 
-This guide runs a small component from Go, then uses the same service to run a Preview 2 command. You need Go 1.22 or newer on a supported Wago host.
-
-::: info Choose the execution path
-The current `wago run` command accepts core Wasm modules. Adding the Component Model or WASI `/p2` provider does not make it a component-command runner. Passing a component binary to it reports `bad version at offset 4`.
-
-Use the typed Go service below for components. Use [WASI Preview 1](./wasi) when you need the existing CLI command path.
-:::
-
-## Run the complete example
-
-The [walkthrough fixture](https://github.com/wago-org/docs/tree/c10fc427b008e71878e9cb890e2c609d0f008a8c/demos/fixtures/plugins-walkthrough/components) includes the complete host, explicit provider selections, and pinned Go dependencies.
-
-Clone the docs, select the tested fixture revision, and enter its directory:
+## Install
 
 ```sh
-git clone https://github.com/wago-org/docs.git
-cd docs
-git checkout c10fc427b008e71878e9cb890e2c609d0f008a8c
-cd demos/fixtures/plugins-walkthrough/components
-go mod download
+go get github.com/wago-org/component-model
 ```
 
-Download the Component Model repository's small adder fixture:
+Or add the plugin to a Wago CLI project:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/wago-org/component-model/d96ac8770288d303ebdfc8b84732ba553236aea4/testdata/adder.wasm -o adder.wasm
-go run . add adder.wasm
+wago add github.com/wago-org/component-model
 ```
 
-Expected output:
+## Quick start
 
-```text
-add(2, 3) = 5
-```
-
-The guest is already compiled. You do not need Rust, `wasm-tools`, or another guest compiler to run it.
-
-## Declare the service you need
-
-The host acts as a small consumer plugin. Its definition has both a package dependency and a typed Contract requirement:
+Start a `Runtime`, compile a `.wasm` component once, and call its exports:
 
 ```go
-Requires: []wago.PluginRequirement{{
-    ID: component.PluginID, Version: "^0.1.0",
-}},
-Consumes: []wago.ContractRequirement{{
-    ID: component.Contract.ID(),
-    Major: component.Contract.Major(),
-    Mode: wago.ContractRequired,
-}},
+rt, err := component.NewRuntime(ctx)
+if err != nil {
+    return err
+}
+defer rt.Close()
+
+comp, err := rt.Compile(ctx, wasm)
+if err != nil {
+    return err
+}
+defer comp.Close()
+
+sum, err := component.Call[uint32](ctx, comp, "component:adder/calc#add", uint32(2), uint32(3))
+fmt.Printf("add(2, 3) = %d\n", sum)
 ```
 
-The package selects an implementation. The Contract identifies its typed service. The reviewed `PluginSet` must select both providers, mark the consumer as a direct root, and bind that exact Contract to the Component Model provider. The fixture shows all three pieces; a definition alone does not activate the graph.
+- `comp.Call(ctx, export, args...)` creates a fresh instance per call, reuses the compiled code, and handles both synchronous and asynchronous exports.
+- Use `"interface#member"` to call a function exported inside an interface (for example `"component:adder/calc#add"`).
+- `component.Call[R](ctx, caller, export, args...)` unwraps a single typed result and works on both `*component.Component` and `*component.Instance`.
+- For one-off calls without compiling first, call `rt.Call(ctx, wasm, "add", uint32(2), uint32(3))`.
 
-During registration, obtain the reference:
+## Add host functions
+
+Pass ordinary Go functions with `component.Func`. The linker reads the WIT signature directly from the component binary and verifies parameter and return types automatically:
 
 ```go
-func (p *consumer) Register(reg *wago.Registrar) error {
+comp, err := rt.Compile(ctx, wasm,
+    component.Func("example:host/math@1.0.0", "increment", func(v uint32) uint32 {
+        return v + 1
+    }),
+    component.Func("example:host/log@1.0.0", "write", func(ctx context.Context, msg string) error {
+        fmt.Println(msg)
+        return nil
+    }),
+)
+```
+
+`component.Func` accepts:
+
+- **Ordinary Go functions** with an optional leading `context.Context`, any number of supported parameters (`bool`, `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `component.Char`, `string`, `[]byte`), and `()`, `error`, `R`, or `(R, error)` returns.
+- **Standalone function imports** by passing `""` as the member name: `component.Func("adjust", "", fn)`.
+- **Raw handlers** (`component.HostFunc`, `component.InstanceHostFunc`, `component.AsyncHostFunc`) for composite WIT types, streams, futures, or instance state.
+
+Group multiple members of the same interface with `component.Interface`:
+
+```go
+mathHost := component.Interface("example:host/math@1.0.0").
+    Func("add", func(a, b uint32) uint32 { return a + b }).
+    Func("sub", func(a, b uint32) uint32 { return a - b }).
+    Build()
+
+comp, err := rt.Compile(ctx, wasm, mathHost)
+```
+
+## Multiple calls on one instance
+
+Use `WithInstance` to make multiple calls against the same guest state, pass per-call host imports, or work with returned streams, futures, or resources. The instance closes automatically when the callback returns:
+
+```go
+err = comp.WithInstance(ctx, func(in *component.Instance) error {
+    a, err := component.Call[uint32](ctx, in, "step", uint32(1))
+    if err != nil {
+        return err
+    }
+    b, err := component.Call[uint32](ctx, in, "step", a)
+    if err != nil {
+        return err
+    }
+    fmt.Println(b)
+    return nil
+})
+```
+
+For interface members inside a hot loop, `in.CallExport(ctx, "component:adder/calc", "add", uint32(2), uint32(3))` avoids string concatenation on each call.
+
+## Inspect a component
+
+Inspect a compiled component's imports and exports without instantiating it:
+
+```go
+imports := comp.Imports()             // top-level imports
+members := comp.ImportMembers("host") // members of an imported interface
+exports := comp.Exports()             // top-level export names
+ifaces  := comp.InterfaceExports()    // exported WIT interfaces
+```
+
+## Run a Preview 2 command
+
+To run WASI Preview 2 or Preview 3 command components, use [`github.com/wago-org/wasi`](./wasi). It wires the WASI interfaces and auto-detects the preview:
+
+```go
+err := wasi.Run(ctx, wasm,
+    wasi.Args("command.wasm", "alpha", "beta"),
+    wasi.Env("WAGO_FLAVOR", "docs"),
+    wasi.InheritStdio(),
+)
+```
+
+See the [WASI guide](./wasi) for directories, HTTP handlers, networking policies, and custom WASI components.
+
+## Limits and security defaults
+
+The Component Model runtime fails closed by default:
+
+- **Strict host imports:** missing host imports fail before guest code runs. Pass `component.AllowUnboundImports()` only when intentionally instantiating a component with unused imports.
+- **Anti-amplification load budget:** Canonical ABI lifts cap materialized host memory at 64 MiB per transfer, preventing aliased-pointer OOM attacks.
+- **Handle table limit:** each instance defaults to 4,096 live handles (resources, streams, futures, and subtasks). Override with `component.MaxHandles(n)`.
+- **Core instance and memory limits:** cap live core instances and combined declared maximum linear memory on the runtime:
+
+```go
+rt, err := component.NewRuntime(ctx,
+    component.WithMaxInstances(16),
+    component.WithMaxMemory(256 << 20),
+)
+```
+
+## Consume from another Wago plugin
+
+If you are authoring a Wago plugin rather than embedding directly in Go, declare `component.Contract` in your `PluginDefinition` and lease `component.Service` through `plugin.Require`:
+
+```go
+func (p *myPlugin) Register(reg *wago.Registrar) error {
     var err error
     p.components, err = plugin.Require(reg, component.Contract)
     return err
 }
-```
 
-Here, `p.components` has type `*plugin.Ref[component.Service]`.
-
-## Call a typed export
-
-Use the service inside its lease, then use the component instance inside its own callback:
-
-```go
-err := host.components.With(func(service component.Service) error {
-    return service.WithInstance(ctx, wasm, func(in *component.Instance) error {
-        values, err := in.CallExport(
-            ctx, "component:adder/calc", "add", uint32(2), uint32(3),
-        )
-        if err != nil {
+func (p *myPlugin) run(ctx context.Context, wasm []byte) error {
+    return p.components.With(func(service component.Service) error {
+        return service.WithInstance(ctx, wasm, func(in *component.Instance) error {
+            _, err := in.Call(ctx, "run")
             return err
-        }
-        fmt.Println(values[0])
-        return nil
+        })
     })
-})
+}
 ```
 
-The interface, function, and value types must match the component's exports. This adder takes two WIT `u32` values, so the Go arguments are `uint32`.
-
-`WithInstance` closes the complete component graph before returning. Do not retain the instance outside that callback. Do not retain the service outside `Ref.With`. Close component callbacks and caches before closing the Wago runtime.
-
-## Run a Preview 2 command
-
-The same fixture has a `wasi` mode. Download the WASI repository's compiled Rust smoke command:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/wago-org/wasi/397f6e142b4d2d3fca0a59b9f3f56c9326478041/p2/testdata/rust_smoke.component.wasm -o command.component.wasm
-printf 'from-component-stdin\n' | go run . wasi command.component.wasm alpha beta
-```
-
-The command prints its arguments, the explicitly supplied environment value, its stdin, and checks for a working clock and random-seeded map. It also writes `rust-wasip2-stderr` to stderr.
-
-Inside the fixture, this path calls `p2.Run` with the leased Component Model service:
-
-```go
-return p2.Run(ctx, service, wasm, p2.Config{
-    Stdin:  p2.NewInputStream(os.Stdin),
-    Stdout: p2.NewOutputStream(os.Stdout),
-    Stderr: p2.NewOutputStream(os.Stderr),
-    Args:   []string{"command.component.wasm", "alpha", "beta"},
-    Env:    []string{"WAGO_FLAVOR=docs"},
-})
-```
-
-`Args` is the complete argument vector, including `argv[0]`. Ordinary Go readers and writers need `NewInputStream` and `NewOutputStream` adapters. The runner locates the versioned `wasi:cli/run` export and closes its adapter graph on return.
-
-For a plugin whose configuration should come from Wago's reviewed lock graph, select `github.com/wago-org/wasi/p2` and consume `p2.Contract` instead. Its `p2.Service.Run(ctx, wasm)` uses the provider's selected configuration. That path also requires the Component Model dependency and both exact Contract bindings.
-
-Preview 2 starts with an empty environment and no filesystem mounts. Its socket and name-lookup imports return typed `access-denied` results while networking is disabled. Use explicit `Mounts` when a command needs files. The [WASI guide](./wasi#grant-a-directory) explains the rights model.
-
-## Review resource limits
-
-The Component Model provider requests three required Authorities:
-
-- `core.module.compile` to compile embedded core modules;
-- `core.instance.instantiate` to own their bounded instance graph; and
-- `core.funcref.create` to link Canonical ABI bridges.
-
-Review the positive instance and aggregate memory limits shown for the exact selected release. A component may contain several core modules, and memoryless shims still use instance slots. Memory accounting uses declared maximum memory, or Wago's implementation reservation when a module declares no maximum. The charged budget can exceed the guest's currently used memory.
-
-If a component exceeds the reviewed limit, it fails. Inspect its graph and choose an appropriate bounded grant; do not grant arbitrary limits as a first debugging step. These Authorities govern Wago APIs, while the plugin itself remains trusted native Go code.
-
-## Add your own host interface
-
-Use `component.WithImport` for a synchronous typed host function. This example returns its string argument:
-
-```go
-stringType := component.PrimitiveDesc{Prim: "string"}
-echo := component.WithImport(
-    "example:host/echo@1.0.0",
-    "echo",
-    func(ctx context.Context, args []component.Value) ([]component.Value, error) {
-        return []component.Value{args[0]}, nil
-    },
-    []component.TypeDesc{stringType},
-    []component.TypeDesc{stringType},
-)
-```
-
-Pass `echo` after the callback to `service.WithInstance(ctx, wasm, useInstance, echo)`. Match the component's imported interface version and function signature exactly.
-
-For composite types, resources, caches, and experimental async APIs, continue with the [provider's public API and tests](https://github.com/wago-org/component-model). For the underlying dependency lifecycle, read [Contracts and dependencies](./plugins/authoring/contracts).
+For the underlying dependency and contract lifecycle, read [Contracts and dependencies](./plugins/authoring/contracts).
