@@ -83,11 +83,11 @@ func main() {
 	}
 
 	err = wasi.Run(context.Background(), wasm,
-		wasi.Args("command.wasm", "alpha", "beta"),
-		wasi.Env("GREETING", "hello from Wago"),
-		wasi.Stdout(os.Stdout),
-		wasi.Stderr(os.Stderr),
-		wasi.ReadOnlyDir("./data", "/data"),
+		wasi.WithArgs("command.wasm", "alpha", "beta"),
+		wasi.WithEnv("GREETING", "hello from Wago"),
+		wasi.WithStdout(os.Stdout),
+		wasi.WithStderr(os.Stderr),
+		wasi.WithReadOnlyDir("./data", "/data"),
 	)
 	if err != nil {
 		if code, ok := wasi.ExitCode(err); ok {
@@ -115,8 +115,8 @@ file: hello from host
 
 `wasi.Run` detects Preview 1, Preview 2, or Preview 3 from the binary automatically. Everything starts locked down: stdin is EOF, stdout and stderr are discarded, the environment is empty, no directories are visible, and networking is denied. Pass only the options the guest needs:
 
-- Use `wasi.InheritStdio()` if you want to attach `os.Stdin`, `os.Stdout`, and `os.Stderr` in one call.
-- Use `wasi.Env(key, value)` or `wasi.EnvMap(m)` to pass explicit environment variables. The host environment is never inherited implicitly.
+- Use `wasi.WithInheritStdio()` if you want to attach `os.Stdin`, `os.Stdout`, and `os.Stderr` in one call.
+- Use `wasi.WithEnv(key, value)` or `wasi.WithEnvMap(m)` to pass explicit environment variables. The host environment is never inherited implicitly.
 - Use `wasi.ExitCode(err)` to read the guest's exit status across all three previews. It returns `(0, true)` when `err == nil`, `(code, true)` for a guest exit, and `(0, false)` when a run fails without an exit status.
 
 ## Reuse compiled code across runs
@@ -125,7 +125,7 @@ file: hello from host
 
 ```go
 cmd, err := wasi.NewCommand(ctx, wasm,
-	wasi.ReadOnlyDir("./data", "/data"),
+	wasi.WithReadOnlyDir("./data", "/data"),
 )
 if err != nil {
 	return err
@@ -135,9 +135,9 @@ defer cmd.Close()
 for _, name := range []string{"first", "second"} {
 	var out bytes.Buffer
 	err := cmd.Run(ctx,
-		wasi.Args("command.wasm", name),
-		wasi.Env("GREETING", "hi "+name),
-		wasi.Stdout(&out),
+		wasi.WithArgs("command.wasm", name),
+		wasi.WithEnv("GREETING", "hi "+name),
+		wasi.WithStdout(&out),
 	)
 	if err != nil {
 		return err
@@ -152,11 +152,11 @@ Options passed to `NewCommand` become defaults for every run. Options passed to 
 
 There are no filesystem mounts by default. In Go, choose the mount helper that matches what the guest should be able to do:
 
-- `wasi.ReadOnlyDir("./data", "/data")` mounts a directory read-only.
-- `wasi.ReadWriteDir("./data", "/data")` grants read, write, and directory-mutation rights.
-- `wasi.Mount(wasi.Preopen{...})` gives fine-grained control over `Read`, `Write`, and `MutateDirectory` individually.
+- `wasi.WithReadOnlyDir("./data", "/data")` mounts a directory read-only.
+- `wasi.WithReadWriteDir("./data", "/data")` grants read, write, and directory-mutation rights.
+- `wasi.WithMount(wasi.Preopen{...})` gives fine-grained control over `Read`, `Write`, and `MutateDirectory` individually.
 
-Relative host paths passed to `ReadOnlyDir` and `ReadWriteDir` are resolved to absolute paths automatically. The guest cannot escape the mounted directory through `..` traversal or symlinks—Wago confines lookups with Linux `openat2`/`RESOLVE_BENEATH`, macOS pinned-parent `O_NOFOLLOW` descriptor walks, and Windows root-relative NT handles.
+Relative host paths passed to `WithReadOnlyDir` and `WithReadWriteDir` are resolved to absolute paths automatically. The guest cannot escape the mounted directory through `..` traversal or symlinks—Wago confines lookups with Linux `openat2`/`RESOLVE_BENEATH`, macOS pinned-parent `O_NOFOLLOW` descriptor walks, and Windows root-relative NT handles.
 
 ## Serve a WASI HTTP component
 
@@ -179,7 +179,7 @@ return server.Serve(listener)
 
 Each incoming HTTP request runs in a fresh guest instance and reuses the compiled code.
 
-Outbound HTTP and sockets are denied by default. To allow outbound HTTP requests only to specific resolved addresses, create a transport with `wasi.NewHTTPTransport` and pass it via `wasi.HTTPClient`:
+Outbound HTTP and sockets are denied by default. To allow outbound HTTP requests only to specific resolved addresses, create a transport with `wasi.NewHTTPTransport` and pass it via `wasi.WithHTTPClient`:
 
 ```go
 transport, err := wasi.NewHTTPTransport(
@@ -191,21 +191,24 @@ if err != nil {
 defer transport.CloseIdleConnections()
 
 handler, err := wasi.NewHTTPHandler(ctx, wasm,
-	wasi.HTTPClient(transport),
+	wasi.WithHTTPClient(transport),
 )
 ```
 
-For Preview 3 middleware components that forward requests upstream through `wasi:http/handler`, pass `wasi.HTTPNext(upstreamTransport)`. For raw guest sockets or DNS in a command or component, use `wasi.AllowTCP(addrs...)`, `wasi.WithSocketPolicy(fn)`, and `wasi.DNS(fn)`.
+For Preview 3 middleware components that forward requests upstream through `wasi:http/handler`, pass `wasi.WithHTTPNext(upstreamTransport)`. For raw guest sockets or DNS in a command or component, use `wasi.WithAllowTCP(addrs...)`, `wasi.WithSocketPolicy(fn)`, and `wasi.WithDNS(fn)`.
 
 ## Run a custom WASI component
 
-Some components import WASI alongside your own custom WIT host functions. Use `wasi.NewComponent` to link WASI automatically and add Go callbacks with `wasi.HostFunc`:
+Some components import WASI alongside your own custom WIT host functions. Build your custom imports with `component.NewImports()` (the same pattern as `wago.NewImports()`) and pass them to `wasi.NewComponent` with `wasi.WithImports`:
 
 ```go
+imports := component.NewImports()
+imports.HostFunc("app", "report-resolution", func(resolution uint64) {
+	fmt.Printf("monotonic clock resolution: %d ns\n", resolution)
+})
+
 comp, err := wasi.NewComponent(ctx, wasm,
-	wasi.HostFunc("app", "report-resolution", func(resolution uint64) {
-		fmt.Printf("monotonic clock resolution: %d ns\n", resolution)
-	}),
+	wasi.WithImports(imports),
 )
 if err != nil {
 	return err
@@ -214,6 +217,8 @@ defer comp.Close()
 
 resolution, err := component.Call[uint64](ctx, comp, "report-clock")
 ```
+
+For a single host function, `wasi.WithHostFunc(iface, name, fn)` is a shorthand. If you already have a shared `*component.Runtime`, pass `wasi.WithRuntime(rt)` to `wasi.Run` or `wasi.NewHTTPHandler` so both share the same runtime.
 
 Use `comp.WithInstance(ctx, func(in *component.Instance) error { ... }, opts...)` when you need multiple calls on the same guest state or per-call options.
 

@@ -86,39 +86,40 @@ A few things to notice:
 
 ## Add host functions
 
-When a component imports functions from the host, bind ordinary Go functions with `component.Func`. The linker reads the WIT signature straight from the component binary and checks your Go parameter and return types automatically:
+When a component imports functions from the host, register ordinary Go functions on `component.NewImports()`—the same pattern used by `wago.NewImports()`. The linker reads the WIT signature straight from the component binary and checks your Go parameter and return types automatically:
 
 ```go
-comp, err := rt.Compile(ctx, wasm,
-	component.Func("example:host/math@1.0.0", "increment", func(v uint32) uint32 {
-		return v + 1
-	}),
-	component.Func("example:host/log@1.0.0", "write", func(ctx context.Context, msg string) error {
-		fmt.Println("guest:", msg)
-		return nil
-	}),
-)
+imports := component.NewImports()
+imports.HostFunc("example:host/math@1.0.0", "increment", func(v uint32) uint32 {
+	return v + 1
+})
+imports.HostFunc("example:host/log@1.0.0", "write", func(ctx context.Context, msg string) error {
+	fmt.Println("guest:", msg)
+	return nil
+})
+
+comp, err := rt.Compile(ctx, wasm, component.WithImports(imports))
 ```
 
-`component.Func` accepts:
+`HostFunc` (and the single-function option `component.WithHostFunc`) accepts:
 
 - Ordinary Go functions with an optional leading `context.Context`, any number of supported parameters (`bool`, `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `component.Char`, `string`, `[]byte`), and `()`, `error`, `R`, or `(R, error)` returns.
-- Standalone function imports by passing `""` as the member name: `component.Func("adjust", "", fn)`.
+- Standalone function imports by passing `""` as the member name: `imports.HostFunc("adjust", "", fn)`.
 - Low-level `component.HostFunc`, `component.InstanceHostFunc`, or `component.AsyncHostFunc` callbacks when you need composite WIT types, streams, futures, or per-instance state.
 
-If an interface has several functions or resources, group them with `component.Interface`:
+If an interface has several functions or resources, group them with `imports.Interface`:
 
 ```go
-mathHost := component.Interface("example:host/math@1.0.0").
-	Func("add", func(a, b uint32) uint32 { return a + b }).
-	Func("sub", func(a, b uint32) uint32 { return a - b }).
-	Build()
+imports := component.NewImports()
+imports.Interface("example:host/math@1.0.0").
+	HostFunc("add", func(a, b uint32) uint32 { return a + b }).
+	HostFunc("sub", func(a, b uint32) uint32 { return a - b })
 
-comp, err := rt.Compile(ctx, wasm, mathHost)
+comp, err := rt.Compile(ctx, wasm, component.WithImports(imports))
 ```
 
 ::: info Strict imports by default
-Missing host imports fail closed before guest code runs. If you intentionally want to instantiate a component without binding unused imports, pass `component.AllowUnboundImports()`.
+Missing host imports fail closed before guest code runs. If you intentionally want to instantiate a component without binding unused imports, pass `component.WithAllowUnboundImports()`.
 :::
 
 ## Make multiple calls on one instance
@@ -155,9 +156,9 @@ If your component targets WASI Preview 2 or Preview 3, you do not need to wire W
 
 ```go
 err := wasi.Run(ctx, wasm,
-	wasi.Args("command.component.wasm", "alpha", "beta"),
-	wasi.Env("WAGO_FLAVOR", "docs"),
-	wasi.InheritStdio(),
+	wasi.WithArgs("command.component.wasm", "alpha", "beta"),
+	wasi.WithEnv("WAGO_FLAVOR", "docs"),
+	wasi.WithInheritStdio(),
 )
 ```
 
@@ -168,7 +169,7 @@ Read the [WASI guide](./wasi) for mounted directories, HTTP handlers, networking
 The Component Model runtime applies conservative limits by default:
 
 - **Core instances and linear memory:** configure runtime-wide ceilings with `component.WithMaxInstances(n)` and `component.WithMaxMemory(bytes)` on `NewRuntime`.
-- **Live handles:** each instance defaults to 4,096 live handles (resources, streams, futures, and subtasks). Change it per component or instance with `component.MaxHandles(n)`.
+- **Live handles:** each instance defaults to 4,096 live handles (resources, streams, futures, and subtasks). Change it per component or instance with `component.WithMaxHandles(n)`.
 - **Canonical ABI transfers:** lifting guest values into Go memory is bounded to 64 MiB per transfer so aliased guest pointers cannot trigger unbounded host allocations.
 
 ```go
