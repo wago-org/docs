@@ -13,6 +13,8 @@ const SKIPPED_DIRECTORIES = new Set([
   '.git',
   '.github',
   '.vitepress',
+  'bench',
+  'demos',
   'node_modules',
   'public',
   'scripts'
