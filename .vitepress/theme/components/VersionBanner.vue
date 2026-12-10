@@ -26,12 +26,8 @@ const codeUrl = computed(() => {
   >
     <span class="wago-version-banner__signal" aria-hidden="true" />
     <span v-if="activeVersion.group === 'channel'">
-      <strong>{{ activeVersion.label }}</strong>
-      <template v-if="activeVersion.label === 'canary'">
-        documentation tracks development source. Follow each guide's stated runtime or Go dependency;
-        selecting docs does not switch your installed runtime.
-      </template>
-      <template v-else>documentation tracks unreleased changes and may change without notice.</template>
+      <strong>{{ activeVersion.label }}</strong>{{ ' ' }}<template v-if="activeVersion.label === 'canary'">documentation tracks development source. Follow each guide's stated runtime or Go dependency;
+        selecting docs does not switch your installed runtime.</template><template v-else>documentation tracks unreleased changes and may change without notice.</template>
     </span>
     <span v-else>
       Documentation snapshot for <strong>{{ activeVersion.label }}</strong>.
