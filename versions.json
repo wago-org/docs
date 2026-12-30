@@ -15,10 +15,10 @@
       "label": "beta",
       "base": "/beta",
       "release": {
-        "tag": "v0.1.0-beta.19",
-        "sha": "3c338226fc75051ba9a6d53af514001c570be234",
-        "publishedAt": "2026-12-23T18:05:14Z",
-        "docsSource": "7e623edbe24459a2f573b04c38c9488183e55194"
+        "tag": "v0.1.0-beta.20",
+        "sha": "f6a8e5771fc2adc62f92fe7c21d2231ad494f89b",
+        "publishedAt": "2026-12-30T19:49:42Z",
+        "docsSource": "7f0385f629d21051760cc0c2601f8a92c4588333"
       }
     }
   ],
